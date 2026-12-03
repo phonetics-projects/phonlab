@@ -440,18 +440,18 @@ def _ifc_amplitude_ratios(X, fs, speaker):
         ratios[2, start:start+B.shape[0]] = 20*np.log10(rms[3]/rms[2])   # r34
     return ratios
 
-def _ifc_analyze(y, fs, speaker, parallel, frame_length=FRAME_LENGTH, step=STEP):
+def _ifc_analyze(y, fs, speaker, parallel, length=FRAME_LENGTH, step=STEP):
     '''Run the compiled analysis on every frame of y (a one-dimensional array that has already been
     resampled to the analysis rate `fs` and preemphasized) with the resolved speaker params `speaker`
     (from resolve_speaker_params()), in frames of
-    `frame_length` seconds every `step` seconds.  The frames are a view of y, not a copy, and the
+    `length` seconds every `step` seconds.  The frames are a view of y, not a copy, and the
     arithmetic is done in the dtype of y: float32 for audio from prep_audio(), or float64 if y has
     been converted.
 
     Returns the frame center samples and an array with F1-F4 for each of them (unrounded).
     '''
     y = np.ascontiguousarray(y)
-    flen = int(round(fs * frame_length))
+    flen = int(round(fs * length))
     hop = step_samples(step, fs)
     centers = np.arange(flen // 2, len(y) - flen, hop)
     if len(centers) == 0:
@@ -488,10 +488,10 @@ def ifc_warmup_numba(verbose=True):
 @renamed_kwargs(preemphasis='preemph')
 @positive_step
 def IFC_formants(x, fs, preemph = 0.94, speaker = 0, 
-                 parallel = True, verbose=False, frame_length=None, step=None):
+                 parallel = True, verbose=False, length=None, step=None):
     """Computes vowel formant values in audio of speech using the Inverse Filter Control method.
 
-The function uses the Watanabe/Ueda Inverse Filter Control (IFC) method of vowel formant tracking (Watanabe, 2001; Ueda et al., 2007) to estimate the first four vowel formants (the resonant frequencies of the vocal tract) in 20 ms frames at 10 ms intervals (by default; see `frame_length`).  The method can be quite a bit more accurate than LPC.  The analysis of the frames is accelerated by numba just in time (JIT) compilation into machine code, and the frames are analyzed in parallel on all available cores.  Therefore, the first call to `IFC_formants()` will be slower than subsequent calls, because of the time needed to compile (or load from the cache) the compiled functions.
+The function uses the Watanabe/Ueda Inverse Filter Control (IFC) method of vowel formant tracking (Watanabe, 2001; Ueda et al., 2007) to estimate the first four vowel formants (the resonant frequencies of the vocal tract) in 20 ms frames at 10 ms intervals (by default; see `length`).  The method can be quite a bit more accurate than LPC.  The analysis of the frames is accelerated by numba just in time (JIT) compilation into machine code, and the frames are analyzed in parallel on all available cores.  Therefore, the first call to `IFC_formants()` will be slower than subsequent calls, because of the time needed to compile (or load from the cache) the compiled functions.
 
 The function only measures formants.  For f0, voicing, and amplitude see `get_f0()`, `get_rms()`, and related functions.
 
@@ -556,8 +556,8 @@ parallel : boolean, default = True
 verbose : boolean, default = False
     True means print progress or warning messages
 
-frame_length : float, default = None
-    duration of the analysis frame in seconds.  With the default None:
+length : float, default = None
+    length of the analysis frame (window) in seconds.  With the default None:
 
       * for a preset speaker (0, 1, 2) the frame is 20 ms, the value the method was developed
         with for speech;
@@ -568,18 +568,18 @@ frame_length : float, default = None
     The reason a frame has to scale with the speaker: each frame is analyzed on its own, from the
     distribution of zero-crossing periods of the inverse-filtered waveform, so it has to hold a
     few glottal periods -- with speech F0 above about 100 Hz a 20 ms frame holds two or more.
-    To choose a value yourself, a rule of thumb is `frame_length = 3 / F0_min`, where F0_min is
+    To choose a value yourself, a rule of thumb is `length = 3 / F0_min`, where F0_min is
     the lowest F0 expected (0.3 s for F0 down to 10 Hz); since vocal tract length and F0 scale
     together across speakers this usually agrees with the default.  Longer frames average over
     formant movement, so do not go beyond what the F0 requires.  The minimum is 120 samples at
     the analysis rate (10 ms for speech).
 
-    A warning is issued when the given `frame_length` is more than a factor of two away from the
+    A warning is issued when the given `length` is more than a factor of two away from the
     default for the speaker, or when it holds too few or far too many periods of the f0 notch
-    'fr'[0] (`frame_length * fr[0]` outside 0.6-6; the presets give 0.02 * 60 = 1.2).
+    'fr'[0] (`length * fr[0]` outside 0.6-6; the presets give 0.02 * 60 = 1.2).
 
 step : float, default = None
-    interval between frames in seconds.  When not given it is `frame_length / 2` (10 ms for the
+    interval between frames in seconds.  When not given it is `length / 2` (10 ms for the
     default frame), which keeps the 50% overlap of the original method.  As in every phonlab
     function, a `step` that is passed must be a positive number of seconds.
 
@@ -593,14 +593,14 @@ Raises
 ValueError
     if `speaker` is not 0, 1, 2 or a complete, valid dict of parameters (unknown or missing
     keys, wrong array shapes, or frequencies beyond the 6 kHz Nyquist rate of the analysis),
-    or if `frame_length` is shorter than 120 samples at the analysis rate or `step` is not
+    or if `length` is shorter than 120 samples at the analysis rate or `step` is not
     positive.
 
 Warns
 =====
 UserWarning
-    if `frame_length` looks mismatched with the speaker parameters' `ref_f1` or f0 notch
-    `fr[0]` (see `frame_length`).
+    if `length` looks mismatched with the speaker parameters' `ref_f1` or f0 notch
+    `fr[0]` (see `length`).
 
 Note
 ====
@@ -640,33 +640,33 @@ Use Inverse Filter Control to track formants in a file
     speaker = resolve_speaker_params(speaker)       # a preset number or a dict -> the full, validated dict
     sr = analysis_rate(speaker['ref_f1'])
     expected = FRAME_LENGTH * REF_F1 / speaker['ref_f1']    # the default frame (20 ms for speech), scaled to this speaker
-    if frame_length is None:
-        frame_length = expected
+    if length is None:
+        length = expected
     if step is None:
-        step = frame_length / 2
+        step = length / 2
     min_frame = MIN_FRAME_SAMPLES / sr
-    if not (frame_length >= min_frame and step > 0):
-        raise ValueError(f"IFC_formants(): frame_length must be at least {min_frame:.3g} s ({MIN_FRAME_SAMPLES} samples "
-                         f"at the {sr} Hz analysis rate) and step positive, got {frame_length!r}, {step!r}")
-    periods = frame_length * speaker['fr'][0]              # notch periods per frame; 1.2 for the presets at 20 ms
-    if not (0.5 <= frame_length / expected <= 2):
-        warnings.warn(f"IFC_formants(): frame_length {frame_length:g} s does not match ref_f1 = {speaker['ref_f1']:g} Hz, "
+    if not (length >= min_frame and step > 0):
+        raise ValueError(f"IFC_formants(): the frame `length` must be at least {min_frame:.3g} s ({MIN_FRAME_SAMPLES} "
+                         f"samples at the {sr} Hz analysis rate) and `step` positive, got {length!r}, {step!r}")
+    periods = length * speaker['fr'][0]              # notch periods per frame; 1.2 for the presets at 20 ms
+    if not (0.5 <= length / expected <= 2):
+        warnings.warn(f"IFC_formants(): the frame length {length:g} s does not match ref_f1 = {speaker['ref_f1']:g} Hz, "
                       f"which calls for a frame near {expected:.3g} s", stacklevel=2)
     elif speaker['fr'][0] > 0 and not (0.6 <= periods <= 6):
-        warnings.warn(f"IFC_formants(): frame_length {frame_length:g} s holds {periods:.2g} periods of the f0 notch "
+        warnings.warn(f"IFC_formants(): the frame length {length:g} s holds {periods:.2g} periods of the f0 notch "
                       f"fr[0] = {speaker['fr'][0]:g} Hz; the frame should hold a few glottal periods "
-                      f"(about 1.2 notch periods, i.e. frame_length near {1.2 / speaker['fr'][0]:.3g} s)",
+                      f"(about 1.2 notch periods, i.e. a length near {1.2 / speaker['fr'][0]:.3g} s)",
                       stacklevel=2)
 
     if verbose:
         print(f"IFC_formants(), ref_f1 {speaker['ref_f1']:g} Hz, "
-              f"frame {frame_length*1000:g} ms every {step*1000:g} ms, analysis rate {sr} Hz")
+              f"frame {length*1000:g} ms every {step*1000:g} ms, analysis rate {sr} Hz")
 
     y, fs = prep_audio(x, fs, target_fs = sr,  # resample to the analysis rate
                        preemph = preemph,  # apply preemphasis
                        scale = True, verbose=verbose)  
  
-    centers, res = _ifc_analyze(y, fs, speaker, parallel, frame_length, step)
+    centers, res = _ifc_analyze(y, fs, speaker, parallel, length, step)
     if len(centers) == 0:
         return DataFrame(np.empty((0, 5)), columns=("sec","F1","F2","F3","F4"))
 
