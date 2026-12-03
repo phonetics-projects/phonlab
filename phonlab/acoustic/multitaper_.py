@@ -25,7 +25,7 @@ def compute_mt_sgram(x, fs, w=0.02, s=0.001, NW=4, order=12, low_bias=True, scal
     low_bias : boolean, default = True
         If True, only use the tapers that have better than 90% spectral concentration within the bandwidth.
     scale : string, default = 'psd'
-        If 'psd', the spectrogram is a power spectral density (power per Hz). If 'nitime', it has the scaling of `nitime.algorithms.multi_taper_psd()` with its default `Fs`, which differs from 'psd' by a constant factor of 2*pi/fs.
+        If 'psd', the spectrogram is a power spectral density (power per Hz). If 'nitime', it has the scaling of `nitime.algorithms.multi_taper_psd()` with its default `Fs`, which differs from 'psd' by a constant factor of 2*pi/fs. If 'amplitude', the spectrogram is scaled to be comparable to that of `compute_sgram()` (a magnitude spectrum, `|FFT(x*w)|/sum(w)`, in dB, with a Blackman-Harris window `w` of the same length `w`): for noise-like signals the two have the same level, and the multitaper spectrum is just a smoother estimate.  This is the 'psd' scaling multiplied by `fs*sum(w**2)/(2*sum(w)**2)`, and without the one-sided doubling of 'psd'.  (The spectra of 'psd' and 'nitime' are in power per Hz, so they are many dB lower than those of `compute_sgram()`.)  For a sinusoid the peak height of a multitaper spectrum depends on the bandwidth of the tapers, so with tonal signals the levels of the two methods agree only approximately.
 
     Returns
     =======
@@ -48,8 +48,8 @@ def compute_mt_sgram(x, fs, w=0.02, s=0.001, NW=4, order=12, low_bias=True, scal
     x = np.asarray(x, dtype=float)
     if x.ndim != 1:
         raise ValueError("x must be a one-dimensional array of audio samples")
-    if scale not in ('psd', 'nitime'):
-        raise ValueError("scale must be 'psd' or 'nitime'")
+    if scale not in ('psd', 'nitime', 'amplitude'):
+        raise ValueError("scale must be 'psd', 'nitime' or 'amplitude'")
 
     nperseg = int(round(w * fs))
     step = max(1, int(round(s * fs)))
@@ -64,13 +64,20 @@ def compute_mt_sgram(x, fs, w=0.02, s=0.001, NW=4, order=12, low_bias=True, scal
 
     # PSD = sum_k(eig_k * |X_k|^2) / sum_k(eig_k), doubled at the one-sided frequencies
     # (tapers have unit energy, so no extra window normalization is needed).
-    norm = fs if scale == 'psd' else 2 * np.pi
-    weights = eigvals / eigvals.sum() / norm
     nfreq = nfft // 2 + 1
-    onesided = np.full(nfreq, 2.0)
-    onesided[0] = 1.0
-    if nfft % 2 == 0:
-        onesided[-1] = 1.0
+    if scale == 'amplitude':
+        # Match compute_sgram(): |FFT(x*w)|/sum(w) with a Blackman-Harris window, which for white noise
+        # of variance v has power v*sum(w**2)/sum(w)**2 (no one-sided doubling).
+        bh = windows.blackmanharris(nperseg)
+        weights = eigvals / eigvals.sum() * np.sum(bh**2) / np.sum(bh)**2
+        onesided = np.ones(nfreq)
+    else:
+        norm = fs if scale == 'psd' else 2 * np.pi
+        weights = eigvals / eigvals.sum() / norm
+        onesided = np.full(nfreq, 2.0)
+        onesided[0] = 1.0
+        if nfft % 2 == 0:
+            onesided[-1] = 1.0
 
     frames = sliding_window_view(x, nperseg)[::step]
     nframes = frames.shape[0]

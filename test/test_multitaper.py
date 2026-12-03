@@ -27,6 +27,32 @@ def test_mt_sgram_scale_nitime_offset():
     assert np.allclose(b - a, 10 * np.log10(16000 / (2 * np.pi)))
 
 
+def test_mt_sgram_scale_amplitude_matches_compute_sgram():
+    x = np.random.default_rng(6).standard_normal(32000)
+    fs = 16000
+    for length in (0.008, 0.02, 0.04):
+        _, _, S = phon.compute_sgram(x, fs, length, 0.01)   # the step is the 4th argument
+        _, _, M = phon.compute_mt_sgram(x, fs, w=length, s=0.01, order=13, scale='amplitude')
+        mid = slice(100, -100)   # the average power over most of the frequency range
+        s_db = 10 * np.log10(np.mean(10 ** (S[mid] / 10)))
+        m_db = 10 * np.log10(np.mean(10 ** (M[mid] / 10)))
+        assert m_db == pytest.approx(s_db, abs=0.2)
+
+
+def test_mt_sgram_scale_amplitude_offset_from_psd():
+    x = np.random.default_rng(7).standard_normal(4000)
+    _, _, a = phon.compute_mt_sgram(x, 16000, scale='psd')
+    _, _, b = phon.compute_mt_sgram(x, 16000, scale='amplitude')
+    d = b - a
+    assert np.allclose(d[1:-1], d[1, 0])   # a constant offset (except at 0 Hz and Nyquist, which 'psd' does not double)
+    assert d[1, 0] > 0                   # 'amplitude' is higher than the per-Hz PSD at 16 kHz
+
+
+def test_mt_sgram_bad_scale():
+    with pytest.raises(ValueError):
+        phon.compute_mt_sgram(np.zeros(1000), 16000, scale='bogus')
+
+
 def test_tandem_spectrum_averages_power_not_db():
     S = np.array([[0.0, 10.0]])   # one frequency, two frames
     assert phon.tandem_spectrum(S)[0] == pytest.approx(10 * np.log10(5.5))
