@@ -23,6 +23,7 @@ Formant Tracking
 .. autofunction:: phonlab.TVLP_formants
 .. autofunction:: phonlab.tvlp_warmup_numba
 .. autofunction:: phonlab.IFC_formants
+.. autofunction:: phonlab.ifc_speaker_params
 .. autofunction:: phonlab.DPPT_formants
 .. autofunction:: phonlab.track_formants	
 .. autofunction:: phonlab.formant_to_df
@@ -43,7 +44,7 @@ Voice Quality
 -------------
 .. autofunction:: phonlab.VAD
 .. autofunction:: phonlab.lpcresidual
-.. autofunction:: phonlab.gci_sedreams
+.. autofunction:: phonlab.gci
 .. autofunction:: phonlab.compute_cepstrogram
 .. autofunction:: phonlab.CPP
 .. autofunction:: phonlab.HNR

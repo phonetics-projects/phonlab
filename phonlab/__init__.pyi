@@ -46,8 +46,9 @@ __all__ += ["hz2bark",
             "fricative",
             "tandem_fric"]
 
-from .acoustic.gci import gci_sedreams
-__all__ += ["gci_sedreams"]
+from .acoustic.gci import gci, gci_sedreams
+__all__ += ["gci",
+            "gci_sedreams"]
 
 from .acoustic.get_HNR import HNR
 __all__ += ["HNR"]
@@ -88,8 +89,9 @@ __all__ += ["formant_to_df",
 from .acoustic.track_formants_ import track_formants
 __all__ += ["track_formants"]
 
-from .acoustic.ifc_formant import IFC_formants, ifc_warmup_numba
+from .acoustic.ifc_formant import IFC_formants, ifc_speaker_params, ifc_warmup_numba
 __all__ += ["IFC_formants",
+            "ifc_speaker_params",
             "ifc_warmup_numba"]
 
 from .acoustic.lpc_formant import LPC_formants
@@ -109,6 +111,9 @@ __all__ += ["peak_rms",
 
 from .auditory.audspec import Audspec
 __all__ += ["Audspec"]
+
+from .auditory.mfcc_ import mfcc
+__all__ += ["mfcc"]
 
 from .auditory.mel_sgram import compute_mel_sgram, linear_to_mel_weight_matrix, mel_to_Hz, Hz_to_mel
 __all__ += ["compute_mel_sgram", 

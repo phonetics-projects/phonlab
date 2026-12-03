@@ -4,15 +4,18 @@ from numpy.polynomial import Polynomial
 from scipy.fft import rfft
 import scipy.stats as stats
 from ..utils.prep_audio_ import prep_audio
+import warnings
+from ..utils.deprecation import renamed_kwargs
+from ..utils.validate import positive_step, step_samples
 
 class Audspec(object):
-    """ Create an an Audspec object; analysis parameters and routines for creating auditory spectrograms.
+    """ Create an Audspec object; analysis parameters and routines for creating auditory spectrograms.
 
     Parameters
     ==========
     fs : int, default=16000
         The desired sampling rate of audio analysis, determines the frequency range of the auditory spectrogram.  Note that if the value given here exceeds the sampling rate of the file passed, there can be 'empty' space at the top of the auditory spectrogram.
-    step_size : float, default=0.03
+    step : float, default=0.03
         The interval (in seconds) between successive analysis frames.
 
     Returns
@@ -36,10 +39,10 @@ class Audspec(object):
          
          Hz_extent = (min(aud.time_axis), max(aud.time_axis),
                min(aud.fft_freqs), max(aud.fft_freqs))  # time and frequency values for sgram.
-         ax[0].imshow(20*np.log10(aud.sgram.T),origin='lower', aspect='auto', interpolotion="spline36",
+         ax[0].imshow(20*np.log10(aud.sgram.T),origin='lower', aspect='auto', interpolation="spline36",
                   extent=Hz_extent, cmap = plt.cm.Greys)
          ax[0].set(xlabel="Time (sec)", ylabel="Frequency (Hz)")
-         ax[1].imshow(aud.zgram.T,origin='lower', aspect='auto', interpolotion="spline36",
+         ax[1].imshow(aud.zgram.T,origin='lower', aspect='auto', interpolation="spline36",
                   extent=aud.extent, cmap = plt.cm.Purples)
          ax[1].set(xlabel="Time (sec)", ylabel="Frequency (Bark)")
          fig.tight_layout()
@@ -67,7 +70,7 @@ class Audspec(object):
        :alt: The "sharpgram" auditory representation
        :align: center
 
-       (top) The "sharpgram" auditory representation.
+       The "sharpgram" auditory representation.
 
     Another auditory representation emphasizes temporal changes in the audiogram.  In the `Audspec` class this is referred to as a `tgram`.
 
@@ -85,7 +88,7 @@ class Audspec(object):
        :alt: The "tgram" auditory representation, showing the gradient of change in critical bands
        :align: center
 
-       (top) The "tgram" auditory representation, showing the gradient of change in critical bands.
+       The "tgram" auditory representation, showing the gradient of change in critical bands.
 
 
     Methods and Attributes in an Audspec object
@@ -177,7 +180,7 @@ class Audspec(object):
         if (np.max(data) < 1):   # floating point but we need 16bit int range
             data = (data*(2**15)) #.astype(np.int32)
 
-        hop = int(self.step_size * self.fs)
+        hop = step_samples(self.step, self.fs)
         frames = librosa.util.frame(data,frame_length=self.dft_n,hop_length=hop
             ).transpose()
         t = librosa.frames_to_time(np.arange(frames.shape[0]),
@@ -217,7 +220,7 @@ R. D. Patterson (1976) Auditory filter shapes derived with noise stimuli. `J. Ac
         
         x, fs = prep_audio(x, fs = fs, 
                            target_fs = self.fs, 
-                           pre = preemph,
+                           preemph = preemph,
                            scale=True)
         
         (sgram, self.time_axis) = self._make_sgram(x, kwargs)
@@ -230,7 +233,7 @@ R. D. Patterson (1976) Auditory filter shapes derived with noise stimuli. `J. Ac
         if (dimension=="frequency"):  # default value
             steps = int(span / self._zinc)
         else:  # otherwise assume temporal sharpening
-            steps = int(span / self.step_size)
+            steps = int(span / self.step)
             
         if steps % 2 == 0:
             steps += 1
@@ -352,7 +355,17 @@ R. D. Patterson (1976) Auditory filter shapes derived with noise stimuli. `J. Ac
             **{'custom_vars': list(kwargs.keys())}
         )
     
-    def __init__(self, fs=16000, step_size=0.03):
+    @property
+    def step_size(self):
+        """Deprecated alias of `step`."""
+        warnings.warn("Audspec.step_size has been renamed Audspec.step. The name 'step_size' still works "
+                      "for now, but is deprecated and will be removed in a future release.",
+                      DeprecationWarning, stacklevel=2)
+        return self.step
+
+    @renamed_kwargs(step_size='step')
+    @positive_step
+    def __init__(self, fs=16000, step=0.03):
         float_t=np.float32
         int_t=np.int32
         super(Audspec, self).__init__()
@@ -373,7 +386,7 @@ R. D. Patterson (1976) Auditory filter shapes derived with noise stimuli. `J. Ac
         
         self.zfreqs = np.arange(1, self.ncoef+1) * self._zinc #: ndarray - Center frequencies of the critical bands in Bark
         self.freqs = self.bark2hz(self.zfreqs) #: ndarray - Center frequencies of the critical bands in Hz
-        self.step_size = float_t(step_size)  #: temporal interval between frames in sec
+        self.step = float_t(step)  #: temporal interval between frames in sec
         self.time_axis = np.zeros(0, dtype=float_t)  #: ndarray - time axis for auditory spectrogram
         self.extent = [0,0,0,0] #: ndarray - [xmin,xmax,ymin,ymax] plotting limits of the auditory spectrogram for imshow()
 

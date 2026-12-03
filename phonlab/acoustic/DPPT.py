@@ -5,6 +5,8 @@ from pandas import DataFrame
 import numpy as np
 from numba import jit
 from ..utils.prep_audio_ import prep_audio
+from ..utils.deprecation import renamed_kwargs
+from ..utils.validate import positive_step, step_samples
 
 def formantPeakPick(spec,n=6):  # maybe replace with scipy.pickpeaks ??
     '''
@@ -21,7 +23,9 @@ def formantPeakPick(spec,n=6):  # maybe replace with scipy.pickpeaks ??
     return peakIndex
 
     
-def DPPT_formants(x,fs, pre=0, l=0.03, s=0.01, deltaF=1100, n=6):
+@renamed_kwargs(s='step', l='length', pre='preemph', preemphasis='preemph')
+@positive_step
+def DPPT_formants(x,fs, preemph=0, length=0.03, step=0.01, deltaF=1100, n=6):
     '''Bozkurt et al.'s (2004) Differential-Phase Peak Tracking (DPPT) method of vowel formant 
     tracking is implemented in this function. The implementation here is a translation and 
     interpretation of the matlab routine `formant_CGDZP()` written by Bozkurt and Drugman and 
@@ -52,13 +56,13 @@ def DPPT_formants(x,fs, pre=0, l=0.03, s=0.01, deltaF=1100, n=6):
     deltaF : int, default = 1100
         The expected average interval between formants, used to sort peaks into formant numbers.
 
-    preemphasis : float, default = 0
+    preemph : float, default = 0
         value of the preemphasis factor (0-1).  It almost never helps to change this.
 
-    l : float, default = 0.03
-        Length of the pitch analysis window in seconds. The default is 30 milliseconds.  
+    length : float, default = 0.03
+        Length of the analysis window in seconds. The default is 30 milliseconds.  
 
-    s : float, default = 0.01
+    step : float, default = 0.01
         "Hop" interval between successive analysis windows. The default is 10 milliseconds
 
     n : int, default = 6
@@ -81,16 +85,16 @@ def DPPT_formants(x,fs, pre=0, l=0.03, s=0.01, deltaF=1100, n=6):
     References
     ----------
 
-    B. Bozkurt, B. Doval, C.D. Alessandro, T. Dutoit (2004) Improved differential phase spectrum processing for formant tracking. InterSpeech ICSLP, 8th International Conference on Spoken Language Processing, Jeju Island, Korea.
+    B. Bozkurt, B. Doval, C. d'Alessandro, T. Dutoit (2004) Improved differential phase spectrum processing for formant tracking. InterSpeech ICSLP, 8th International Conference on Spoken Language Processing, Jeju Island, Korea.
     
     L. A. Chistovich, V.V Lublinskaya (1979) The 'center of gravity' effect in vowel spectra and critical distance between the formants: Psychoacoustical study of the perception of vowel-like stimuli. `Hearing Research`, 1, 185-195. 
 
     Examples
     --------
 
-    This code block shows a call to phon.track_formants_DPPT() and also shows a call to LPC formant tracking, the
-    default method in phon.track_formants(), and uses phon.sgram, and seaborn pointplot() to plot the estimated
-    formant frequences on the spectrogram.
+    This code block shows a call to phon.DPPT_formants() and also shows a call to LPC formant tracking with
+    phon.LPC_formants(), and uses phon.sgram, and seaborn pointplot() to plot the estimated
+    formant frequencies on the spectrogram.
 
     .. code-block:: Python
     
@@ -99,7 +103,7 @@ def DPPT_formants(x,fs, pre=0, l=0.03, s=0.01, deltaF=1100, n=6):
 
         ret = phon.sgram(x,fs, tf=6000, cmap="Reds")  # plot the spectrogram
 
-        dflpc = phon.track_formants(x,fs)
+        dflpc = phon.LPC_formants(x,fs)
 
         dot_color = 'dodgerblue'
         sns.pointplot(dflpc,x='sec',y='F1',linestyle='none',native_scale=True,marker=".",color=dot_color)
@@ -107,7 +111,7 @@ def DPPT_formants(x,fs, pre=0, l=0.03, s=0.01, deltaF=1100, n=6):
         sns.pointplot(dflpc,x='sec',y='F3',linestyle='none',native_scale=True,marker=".",color=dot_color)
         sns.pointplot(dflpc,x='sec',y='F4',linestyle='none',native_scale=True,marker=".",color=dot_color)
 
-        df = phon.track_formants_DPPT(x,fs,deltaF=1100)
+        df = phon.DPPT_formants(x,fs,deltaF=1100)
 
         dot_color = "darkblue"
         sns.pointplot(df,x='sec',y='F1',linestyle='none',native_scale=True,marker=".",color=dot_color)
@@ -122,27 +126,27 @@ def DPPT_formants(x,fs, pre=0, l=0.03, s=0.01, deltaF=1100, n=6):
        :alt: a spectrogram with the estimated vowel formants marked with light and dark blue dots 
        :align: center
 
-       Plotting the formants found by `track_formants()` (light blue dots) and those found by 
-       `track_formants_DPPT()` (dark blue dots) on the spectrogram of the utterance.
+       Plotting the formants found by `LPC_formants()` (light blue dots) and those found by 
+       `DPPT_formants()` (dark blue dots) on the spectrogram of the utterance.
 
 
     '''
     x,fs = prep_audio(x, fs, target_fs=16000, 
-                      pre=pre, fix_polarity=True) 
+                      preemph=preemph, fix_polarity=True) 
 
     numFormants = 5
     fsLR = 2048
     viewRange = round(fsLR/3.2)
 
-    frame_length = int(l*fs)
-    step = int(s*fs)
+    frame_length = int(length*fs)
+    hop = step_samples(step, fs)
     half_frame = round(frame_length/2)
     frame_length = half_frame * 2 + 1    # odd number in frame
     NFFT = int(2**(np.ceil(np.log(frame_length)/np.log(2))))
     n_list = range(NFFT)  # 0,1,2,3,...NFFT-1
     #ScalingFreqAxis = np.arange(0.5,1.5,1/(viewRange-1))
 
-    frames = util.frame(x,frame_length=frame_length, hop_length=step,axis=0)
+    frames = util.frame(x,frame_length=frame_length, hop_length=hop,axis=0)
 
     nb = frames.shape[0]
     f = frames.shape[1]
@@ -154,7 +158,7 @@ def DPPT_formants(x,fs, pre=0, l=0.03, s=0.01, deltaF=1100, n=6):
     Rfix = meanR = 1.12
     Rlist = np.array([])  # history of found R values
 
-    ts = (np.array(range(nb)) * step + half_frame)/fs
+    ts = (np.array(range(nb)) * hop + half_frame)/fs
     formants = np.ones((nb,numFormants))*np.nan   # fill with NaN
 
     for kk in range(nb):

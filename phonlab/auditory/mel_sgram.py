@@ -2,11 +2,13 @@
 from librosa.util import frame
 import scipy.signal as signal
 import numpy as np
+from ..utils.deprecation import renamed_kwargs
+from ..utils.validate import positive_step, step_samples
 
 def mel_to_Hz(m):
     """Converts frequencies in `m` from the mel scale to linear scale using the following formula::
 
-    Hz(m) = 700 * exp(m/1127) - 1
+    Hz(m) = 700 * (exp(m/1127) - 1)
 
   Args:
     m: An array of frequencies in the mel scale.
@@ -18,7 +20,7 @@ def mel_to_Hz(m):
     return 700 * (np.exp(m / 1127) - 1.0)
 
 def Hz_to_mel(f):
-    """Converts frequencies in `f` in Hertz to the mel scale with the following forumula::
+    """Converts frequencies in `f` in Hertz to the mel scale with the following formula::
     
     mel(f) = 1127  * log(1.0 + f/700)
 
@@ -54,11 +56,11 @@ def linear_to_mel_weight_matrix(num_mel_bins=80,
                                 sample_rate=16000,
                                 lower_edge_hertz=80.0,
                                 upper_edge_hertz=7600.0):
-    """Returns a matrix to warp linear scale spectrograms to the 'mel scale <https://en.wikipedia.org/wiki/Mel_scale>'.  This is code adapted from the TensorFlow package.
+    """Returns a matrix to warp linear scale spectrograms to the `mel scale <https://en.wikipedia.org/wiki/Mel_scale>`_.  This is code adapted from the TensorFlow package.
     
 Returns a weight matrix that can be used to re-weight a matrix containing `num_spectrogram_bins` linearly sampled frequency information from `[0, sample_rate / 2]` into `num_mel_bins` frequency information from `[lower_edge_hertz, upper_edge_hertz]` on the mel scale.
 
-In the returned matrix, all the triangles (filterbanks) have a theorical peak value of 1.0 when the center frequency of the mel band matches a spectrogram bin center frequency.
+In the returned matrix, all the triangles (filterbanks) have a theoretical peak value of 1.0 when the center frequency of the mel band matches a spectrogram bin center frequency.
 
 For example, the returned matrix `A` can be used to right-multiply a spectrogram `S` of shape `[frames, num_spectrogram_bins]` of linear scale spectrum values (e.g. STFT magnitudes) to generate a "mel spectrogram" `M` of shape `[frames, num_mel_bins]`.
 
@@ -70,7 +72,7 @@ The matrix can be used with `numpy.dot` to convert a spectrogram of linear-scale
 
       - S has shape [..., num_spectrogram_bins].
       - M has shape [..., num_mel_bins].
-      - M = np.dot(S, A, 1)
+      - M = np.dot(S, A)
 
 Parameters
 ==========
@@ -117,8 +119,10 @@ Raises
 
     return(mel_weights_matrix.T)
 
-def compute_mel_sgram(x,fs, step_sec = 0.01):
-    """Compute a Mel frequenc spectrogram of the signal in **x**.  This function is adapted from the code example given in the documentation for the `tensorflow` function `mfccs_from_log_mel_spectrograms()`.
+@renamed_kwargs(step_sec='step')
+@positive_step
+def compute_mel_sgram(x,fs, step = 0.01):
+    """Compute a Mel frequency spectrogram of the signal in **x**.  This function is adapted from the code example given in the documentation for the `tensorflow` function `mfccs_from_log_mel_spectrograms()`.
 
 Parameters
 ==========
@@ -128,7 +132,7 @@ Parameters
     fs: int
         The sampling rate of the audio samples in **x**.  The `tensorflow` example
         assumed that fs=16000
-    step_sec: float, default = 0.01
+    step: float, default = 0.01
         The step size between successive spectral slices.  The `tensorflow` example
         used t=0.016, 16 milliseconds.
 
@@ -139,8 +143,8 @@ Returns
     mel_f : ndarray
         a one dimensional array of mel frequency values - the frequency axis of the spectrogram
     mel_sgram: ndarray
-        A two-dimensional (time,frequency) array of amplitufe values.  The intervals between 
-        time slices is dependent on the **s** input parameter, by default 10 ms, and the 
+        A two-dimensional (time,frequency) array of amplitude values.  The interval between 
+        time slices is set by the **step** input parameter, by default 10 ms, and the 
         frequencies are evenly spaced on the mel scale from 80 to 7600 Hz in 80 steps.
 
 Example
@@ -151,7 +155,7 @@ that to the tensor flow function to compute mel-frequency cepstral coefficients 
 .. code-block:: Python
 
     # Compute log_mel_spectrogram.
-    mel_f, sec, mel_sgram = phon.compute_mel_sgram(x,fs,step_sec=0.005)
+    sec, mel_f, mel_sgram = phon.compute_mel_sgram(x,fs,step=0.005)
 
     vmin = np.min(mel_sgram) + (np.max(mel_sgram)-np.min(mel_sgram))*0.2
 
@@ -180,15 +184,17 @@ that to the tensor flow function to compute mel-frequency cepstral coefficients 
     fft_pow = 10
 
     frame_length = int(frame_length_sec*fs)
-    step = int(step_sec*fs)
+    hop = step_samples(step, fs)
     fft_length = int(2**fft_pow)
     while fft_length < frame_length:
         fft_pow = fft_pow+1
         fft_length = 2**fft_pow
-    noverlap = frame_length-step
+    noverlap = frame_length-hop
 
-    f, t, Zxx = signal.stft(x, fs, window="hann", nperseg=fft_length,
-                            noverlap=noverlap,padded=False)
+    # The window is `frame_length` samples (64 ms) long, zero padded to `fft_length` points by nfft.  (nperseg must be
+    # the window length, because it also sets the step: step = nperseg - noverlap.)
+    f, t, Zxx = signal.stft(x, fs, window=signal.windows.hann(frame_length, sym=False), nperseg=frame_length,
+                            noverlap=noverlap, nfft=fft_length, padded=False)
    
     # Warp the linear scale spectra onto the mel-scale.
     num_freq_bins = len(f)
@@ -203,93 +209,3 @@ that to the tensor flow function to compute mel-frequency cepstral coefficients 
     mel_f = np.linspace(start,stop,num_mel_bins)
     
     return t, mel_f, log_mel_sgram
-
-'''
-# version that uses tensorflow routines
-
-def compute_mel_sgram_tf(x,fs, s=0.01):
-    """Compute a Mel frequenc spectrogram of the signal in **x**.  This function is 
-slightly adapted from the code example given in the documentation for the `tensorflow`
-function `mfccs_from_log_mel_spectrograms()`.
-
-https://www.tensorflow.org/api_docs/python/tf/signal/mfccs_from_log_mel_spectrograms
-
-Parameters
-==========
-
-    x: ndarray
-        A one-dimensional array of audio samples
-    fs: int
-        The sampling rate of the audio samples in **x**.  The `tensorflow` example
-        assumed that fs=16000
-    s: float, default = 0.01
-        The step size between successive spectral slices.  The `tensorflow` example
-        used t=0.016, 16 milliseconds.
-
-Returns
-=======
-    mel_f : ndarray
-        a one dimensional array of mel frequency values - the frequency axis of the spectrogram
-    sec : ndarray
-        a one dimensional array of time values, the time axis of the spectrogram
-    mel_sgram: ndarray
-        A two-dimensional (time,frequency) array of amplitufe values.  The intervals between 
-        time slices is dependent on the **s** input parameter, by default 10 ms, and the 
-        frequencies are evenly spaced on the mel scale from 80 to 7600 Hz in 80 steps.
-
-Example
-=======
-This example uses the function to compute a log mel-frequency spectrogram, and then passes
-that to the tensor flow function to compute mel-frequency cepstral coefficients from it.
-
-.. code-block:: Python
-
-    # Compute MFCCs from log_mel_spectrograms and take the first 13.
-    mel_f, sec, mel_sgram = phon.compute_mel_sgram(x,fs)
-    mfccs = tf.signal.mfccs_from_log_mel_spectrograms(mel_sgram)[..., :13]
-
-.. figure:: images/mel_sgram.png
-    :scale: 40 %
-    :alt: a mel-frequency spectrogram
-    :align: center
-
-    The mel_sgram of the example audio file sf3_cln.wav - "cottage cheese with 
-    chives is delicious"
-
-    """
-    frame_length_sec = 0.064
-    step_sec = s
-    fft_pow = 10
-
-    frame_length = int(frame_length_sec*fs)
-    step = int(step_sec*fs)
-    fft_length = int(2**fft_pow)
-    while fft_length < frame_length:
-        fft_pow = fft_pow+1
-        fft_length = 2**fft_pow
-
-    # A 1024-point STFT with frames of 64 ms and 75% overlap.
-    stfts = tf.signal.stft(x, frame_length=frame_length, 
-                           frame_step=step,
-                           fft_length=fft_length)
-    sgram = tf.abs(stfts)
-
-    # Warp the linear scale spectrograms into the mel-scale.
-    num_freq_bins = stfts.shape[-1]
-    lower_edge_hertz, upper_edge_hertz, num_mel_bins = 80.0, 7600.0, 80
-    warping_matrix = tf.signal.linear_to_mel_weight_matrix(num_mel_bins, 
-                    num_freq_bins, fs, lower_edge_hertz, upper_edge_hertz)
-    mel_sgram = tf.tensordot(sgram, warping_matrix, 1)
-    mel_sgram.set_shape(sgram.shape[:-1].concatenate(warping_matrix.shape[-1:]))
-
-    # Compute a stabilized log to get log-magnitude mel-scale spectrograms.
-    log_mel_sgram = tf.math.log(mel_sgram + 1e-6).numpy()
-
-    start,stop = Hz_to_mel(np.array([lower_edge_hertz, upper_edge_hertz]))
-    mel_f = np.linspace(start,stop,num_mel_bins)
-
-    sec = (np.array(range(log_mel_sgram.shape[0])) * step_sec + frame_length_sec/2)
-    
-    return mel_f, sec, log_mel_sgram
-'''
-
