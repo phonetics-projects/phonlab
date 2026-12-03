@@ -87,6 +87,7 @@ def _typed_sgram(x, fs, type, length, step=None, verbose=False, **kwargs):
         return ts, f, Sxx, "Frequency (Hz)", length
     elif type == 'multitaper':
         from .multitaper_ import compute_mt_sgram
+        kwargs.setdefault('scale','amplitude')  # put on scale more comparable to fft
         kwargs.setdefault('order', 13)  # same FFT size as compute_sgram()
         kwargs.setdefault('NW', 3)      # half-bandwidth NW/length = 150 Hz when length = 0.02
         ts, f, Sxx = compute_mt_sgram(x, fs, length=length, step=_step_or_default(step, 0.001), **kwargs)

@@ -29,7 +29,7 @@ MIN_FRAME_SAMPLES = 120        # shorter frames have too few samples for the ban
 #   bands       four [low, high] bands whose level ratios set the f0 notch width in each IFC block
 #   du1, du2    search-window parameters for F1 in _zc2()
 #   extra_upper_fs, extra_upper_bws   resonances removed a second time before the F1/F2 block
-#               (the male preset removes 5500 Hz again; the others nothing) - optional, default none
+#               (the longVT preset removes 5500 Hz again; the others nothing) - optional, default none
 #   fmin, fmax  the frequency range a formant estimate is clamped to - optional, default 200 and 6000
 #               scaled by ref_f1 / 500 (so 14-420 Hz for ref_f1 = 35)
 #   ref_f1      the F1 the tracker is sized for - optional, default fr[1].  The analysis rate, the
@@ -121,7 +121,7 @@ def resolve_speaker_params(speaker):
         raise ValueError("IFC speaker params: need 0 < fmin < fmax")
     nyq = analysis_rate(out['ref_f1']) / 2
     # the band-pass filters are designed with butter(), which needs 0 < edge < Nyquist; the inverse
-    # filters are fine anywhere in 0 <= f <= Nyquist (the child preset puts one at 6000 Hz)
+    # filters are fine anywhere in 0 <= f <= Nyquist (the shortVT preset puts one at 6000 Hz)
     how = (f"half the analysis rate for ref_f1 = {out['ref_f1']:g} Hz (12 * ref_f1); either lower the offending "
            f"frequencies or set 'ref_f1' explicitly higher than fr[1] to raise the analysis rate")
     if not (0 < out['bands'].min() and out['bands'].max() < nyq):
@@ -151,7 +151,7 @@ def ifc_speaker_params(speaker=0):
 Parameters
 ==========
 speaker : int or dict, default = 0
-    a preset number (0 = male, 1 = female, 2 = child) or a dict of parameters as accepted by
+    a preset number (0 = long, 1 = medium, 2 = short) or a dict of parameters as accepted by
     IFC_formants(); a dict is validated and completed.
 
 Returns
@@ -164,8 +164,8 @@ dict
 
 Example
 =======
-Start from the male preset and move the F1 expectation and search window for a speaker with
-a long vocal tract::
+Start from the longVT preset and move the F1 expectation and search window for 
+an extra long vocal tract::
 
     p = phon.ifc_speaker_params(0)
     p['fr'][1] = 400
@@ -531,7 +531,7 @@ speaker : int or dict, default = 0
     Optional keys:
 
       * 'extra_upper_fs', 'extra_upper_bws' - resonances removed again before the F1/F2 block
-        (default none; the male preset uses 5500 Hz)
+        (default none; the longVT preset uses 5500 Hz)
       * 'fmin', 'fmax' - the range a formant estimate is clamped to (default 200 and 6000 Hz,
         scaled by ref_f1 / 500)
       * 'ref_f1' - the F1 the tracker is sized for, see below (default 'fr'[1])
