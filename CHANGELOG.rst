@@ -177,7 +177,7 @@ Added
   instead of scaling its peak to 1).  ``gci()`` has the same ``gain`` parameter.
 * ``mfcc()`` a new function to calculate melfrequency cepstral coefficients.
 * ``IFC_formants()`` accepts a dict of speaker parameters as ``speaker``, for a speaker the three
-  presets do not fit, and has ``frame_length`` and ``step`` parameters.  ``ifc_speaker_params(n)``
+  presets do not fit, and has ``length`` and ``step`` parameters.  ``ifc_speaker_params(n)``
   returns preset ``n`` as such a dict to start from.  Two quantities that were fixed inside the
   tracker are now keys of the dict with their old values as defaults: the extra 5500 Hz inverse
   filter of the male preset (``extra_upper_fs``, ``extra_upper_bws``) and the 200-6000 Hz range the
