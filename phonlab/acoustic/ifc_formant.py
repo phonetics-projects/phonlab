@@ -16,7 +16,7 @@ frame_length = int(SR * 0.02)  # frame length 20 ms
 half_frame = frame_length//2
 step = int(SR * 0.01)          # number of samples between frames, 10 ms
 
-# speaker parameters used in IFC tracking.  EG params[spkr]["fr"] are formant expectations for male if spkr == 0
+# speaker parameters used in IFC tracking.  EG params[spkr]["fr"] are formant expectations for long VT if spkr == 0
 params = [
     {
         'fr':np.array([ 60, 500, 1500, 2500, 3500]),
@@ -372,9 +372,9 @@ preemphasis : float, default = 0.94
 speaker : int, default = 0
     set formant expectations for IFC based on the approximate size of the speaker's vocal tract.
 
-      * 0 = long vocal tract, male speaker
-      * 1 = medium, female speaker
-      * 2 = small, a child.
+      * 0 = long vocal tract
+      * 1 = medium vocal tract
+      * 2 = short vocal tract.
 
 parallel : boolean, default = True
     True means the frames are analyzed on all cores.  False uses one core.

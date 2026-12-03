@@ -82,7 +82,7 @@ def _typed_sgram(x, fs, type, w, s=None, verbose=False, **kwargs):
         from .cepstral import cepstral_smooth
         l = kwargs.pop('l', 0.04)
         # the cepstrally smoothed spectrum, Exx, has shape (frequency, time)
-        ts, f, Exx, _, _, _, _ = cepstral_smooth(x, fs, tf=int(fs//2), s=s or 0.005, l=l, **kwargs)
+        ts, f, Exx, _, _, _, _ = cepstral_smooth(x, fs, tf=int(fs//2), s=s or 0.002, l=l, **kwargs)
         return ts, f, Exx, "Frequency (Hz)", l
     elif type == 'lpc':
         from .rlpc import RLPC_formants
@@ -90,7 +90,7 @@ def _typed_sgram(x, fs, type, w, s=None, verbose=False, **kwargs):
         order = kwargs.pop('order', -1)
         nfft = 2**kwargs.pop('nfft_order', 13)
         # The audio has already been resampled and preemphasized by sgram(), so don't do it again.
-        fmtdf, A = RLPC_formants(x, fs, tf=int(fs//2), s=s or 0.005, l=l, preemphasis=0.0, 
+        fmtdf, A = RLPC_formants(x, fs, tf=int(fs//2), s=s or 0.002, l=l, preemphasis=0.0, 
                                  order=order, verbose=verbose, **kwargs)
         # LPC spectra are not windowed, so (as in nasality()) a correction puts them on the
         # same dB scale as a Blackman-Harris windowed FFT spectrum.
