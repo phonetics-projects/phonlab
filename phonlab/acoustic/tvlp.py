@@ -673,7 +673,7 @@ def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3,
     verbose : bool, default=False
         Print progress
     scale : bool, float or None, default = True
-        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  Use `scale=None` to analyze the audio at the level it already has, for example when a long recording is analyzed in chunks that were scaled together by one earlier call to `prep_audio()`.
+        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  Because the results do not depend on the level of the audio, `scale=None` is not needed for processing a long recording in chunks.  It analyzes the audio at the level it already has (for example, audio that was scaled once by `prep_audio()`).
     fix_polarity : bool, default = True
         Passed to `prep_audio()` (and through `gci()` for the glottal closure instants).  With `True` a heuristic inverts the waveform if its largest peak is negative (so that positive pressure is a positive value).  The decision is made on the audio that is passed in, so different chunks of one recording can be treated differently.  When a long recording is analyzed in chunks, set the polarity of the whole recording once (`prep_audio(..., fix_polarity=True)`) and pass `fix_polarity=False` for each chunk.
     

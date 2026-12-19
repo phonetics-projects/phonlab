@@ -1254,7 +1254,7 @@ verbose : boolean, default = False
     True means print progress or warning messages
 
 scale : bool, float or None, default = True
-    Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input. (This matters for the `rms` column of `track_formants()`, which is an absolute level; the formant frequencies themselves do not depend on the level.)  Use `scale=None` to analyze the audio at the level it already has, for example when a long recording is analyzed in chunks that were scaled together by one earlier call to `prep_audio()`.
+    Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input. (This matters for the `rms` column of `track_formants()`, which is an absolute level; the formant frequencies themselves do not depend on the level.)  **When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.**  This is required because the `rms` column is an absolute level (the formants, `f0` and `c` do not depend on it); with `scale=True` each chunk would be scaled to its own peak, so the values would differ from chunk to chunk.
 
 Returns
 =======

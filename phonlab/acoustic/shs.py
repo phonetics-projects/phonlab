@@ -43,7 +43,7 @@ Parameters
         If a time value (in seconds) is given, a diagnostic figure comparable to Sun's Figure 1 
         will be produced for the frame at time target_time.
     scale : bool, float or None, default = True
-        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  (This matters for the `rms` column, which is an absolute level.)  Use `scale=None` to analyze the audio at the level it already has, for example when a long recording is analyzed in chunks that were scaled together by one earlier call to `prep_audio()`.
+        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  (This matters for the `rms` column, which is an absolute level.)  **When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.**  This is required because the `rms` column is an absolute level; with `scale=True` each chunk would be scaled to its own peak, so the values would differ from chunk to chunk.
 
 Returns
 =======

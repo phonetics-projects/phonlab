@@ -28,7 +28,7 @@ end :   float
       the time in seconds at the end of the waveform chunk in x
 
 scale : bool, float or None, default = True
-    Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  The burst score does not depend on the level of the audio.  Use `scale=None` to analyze the audio at the level it already has, for example when a long recording is analyzed in chunks that were scaled together by one earlier call to `prep_audio()`.
+    Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  The burst score does not depend on the level of the audio.  Because the results do not depend on the level of the audio, `scale=None` is not needed for processing a long recording in chunks.  It analyzes the audio at the level it already has (for example, audio that was scaled once by `prep_audio()`).
 
 
 

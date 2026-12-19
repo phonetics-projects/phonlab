@@ -105,7 +105,7 @@ Parameters
         `step` is ignored, and the step is 0.002 (2 milliseconds): the smoothing in time is only valid with the
         finer time resolution.
     scale : bool, float or None, default = True
-        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  The cepstral peak prominence is somewhat level-dependent because the spectrum is zero-padded before the cepstrum is computed, and so is the `f0` estimate.  Use `scale=None` to analyze the audio at the level it already has, for example when a long recording is analyzed in chunks that were scaled together by one earlier call to `prep_audio()`.
+        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  The cepstral peak prominence is somewhat level-dependent because the spectrum is zero-padded before the cepstrum is computed, and so is the `f0` estimate.  **When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.**  This is required because `cpp` (and, in some frames, `f0`) changes with the level of the audio; with `scale=True` each chunk would be scaled to its own peak, so the values would differ from chunk to chunk.
 
 Returns
 =======
@@ -307,7 +307,7 @@ Parameters
         removed.  Smaller values of this parameter lead to more smoothing, and larger values lead to less spectral 
         smoothing.
     scale : bool, float or None, default = True
-        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  The `Exx` and `Sxx` levels are absolute dB values, so they shift with the level of the audio.  Use `scale=None` to analyze the audio at the level it already has, for example when a long recording is analyzed in chunks that were scaled together by one earlier call to `prep_audio()`.
+        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  The `Exx` and `Sxx` levels are absolute dB values, so they shift with the level of the audio.  **When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.**  This is required because `Exx` and `Sxx` are absolute levels (dB); with `scale=True` each chunk would be scaled to its own peak, so the values would differ from chunk to chunk.
 
 Returns
 =======

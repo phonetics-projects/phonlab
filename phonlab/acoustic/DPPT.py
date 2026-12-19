@@ -69,7 +69,7 @@ def DPPT_formants(x,fs, preemph=0, length=0.03, step=0.01, deltaF=1100, n=6, sca
         The required width of a peak, in terms of the number of steps in the spectrum.  The default as in Bozkurt et al. is about 80 Hz wide.
 
     scale : bool, float or None, default = True
-        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  Formant frequencies do not depend on the level of the audio.  Use `scale=None` to analyze the audio at the level it already has, for example when a long recording is analyzed in chunks that were scaled together by one earlier call to `prep_audio()`.
+        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  Formant frequencies do not depend on the level of the audio.  Because the results do not depend on the level of the audio, `scale=None` is not needed for processing a long recording in chunks.  It analyzes the audio at the level it already has (for example, audio that was scaled once by `prep_audio()`).
     fix_polarity : bool, default = True
         Passed to `prep_audio()`.  With `True` a heuristic inverts the waveform if its largest peak is negative (so that positive pressure is a positive value).  The decision is made on the audio that is passed in, so different chunks of one recording can be treated differently.  When a long recording is analyzed in chunks, set the polarity of the whole recording once (`prep_audio(..., fix_polarity=True)`) and pass `fix_polarity=False` for each chunk.
 

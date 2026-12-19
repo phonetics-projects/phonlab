@@ -24,7 +24,7 @@ def amplitude_envelope(x, fs, bounds = [], target_fs=22050, cutoff=30, order=2, 
     order : int, default = 2
         order of the low-pass envelope filter
     scale : bool, float or None, default = True
-        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before the envelope is measured, so the envelope does not depend on the level of the input.  Use `scale=None` to measure the envelope at the level the audio already has (the envelope is proportional to the amplitude of the signal), for example when a long recording is processed in chunks that were scaled together by one earlier call to `prep_audio()`.
+        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before the envelope is measured, so the envelope does not depend on the level of the input.  **When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.**  This is required because the envelope is proportional to the level of the audio; with `scale=True` each chunk would be scaled to its own peak, so the values would differ from chunk to chunk.
     
     Returns
     =======

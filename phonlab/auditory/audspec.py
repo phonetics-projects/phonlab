@@ -209,7 +209,7 @@ preemp : float, default = 1.0
     The amount of preemphasis to apply before filtering.
 
 scale : bool, float or None, default = True
-    Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  The levels of the auditory spectrogram (and the noise floor that is added to it, which is in the units of 16 bit integers) depend on the level of the audio.  Use `scale=None` to analyze the audio at the level it already has, for example when a long recording is analyzed in chunks that were scaled together by one earlier call to `prep_audio()`.
+    Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  The levels of the auditory spectrogram (and the noise floor that is added to it, which is in the units of 16 bit integers) depend on the level of the audio.  **When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.**  This is required because the levels of the auditory spectrogram, and the noise floor that is added to it, depend on the level of the audio; with `scale=True` each chunk would be scaled to its own peak, so the values would differ from chunk to chunk.
 
 **kwargs: dict, optional
     Keyword arguments to be passed to scipy.fft.rfft() 

@@ -78,7 +78,7 @@ def mfcc(x, fs, n_mfcc=12, c0=True, length=0.025, step=0.01, preemph=0.97, n_mel
         If True the mean of each of the coefficients `c1` ... `cN` over all of the frames is subtracted (cepstral mean normalization).  This reduces the effect of a constant
         change of the spectrum from the recording channel (the microphone and the room) on the coefficients.  `c0` is left alone.
     scale : bool, float or None, default = True
-        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  This matters for `c0` (the level of each frame), which is relative to the full scale of the audio after `prep_audio()`.  Use `scale=None` to analyze the audio at the level it already has, for example when a long recording is analyzed in chunks that were scaled together by one earlier call to `prep_audio()`.
+        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  This matters for `c0` (the level of each frame), which is relative to the full scale of the audio after `prep_audio()`.  **When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.**  This is required because `c0` is the level of each frame; with `scale=True` each chunk would be scaled to its own peak, so the values would differ from chunk to chunk.
 
     Returns
     =======
