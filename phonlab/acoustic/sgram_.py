@@ -63,7 +63,7 @@ def _step_or_default(step, default):
     return check_step(step, 'sgram')
 
 
-def _typed_sgram(x, fs, type, length, step=None, verbose=False, **kwargs):
+def _typed_sgram(x, fs, type, length, step=None, verbose=False, prep_scale=True, **kwargs):
     """Compute a spectrogram of the requested `type` and return it in the common layout used by `sgram()`.
 
     `length` is the analysis window length (sec), or None to use the default of the `type`.  `step` is the
@@ -96,7 +96,7 @@ def _typed_sgram(x, fs, type, length, step=None, verbose=False, **kwargs):
         from .cepstral import cepstral_smooth
         length = 0.04 if length is None else length
         # the cepstrally smoothed spectrum, Exx, has shape (frequency, time)
-        ts, f, Exx, _, _, _, _ = cepstral_smooth(x, fs, tf=int(fs//2), step=_step_or_default(step, 0.002), length=length, **kwargs)
+        ts, f, Exx, _, _, _, _ = cepstral_smooth(x, fs, tf=int(fs//2), step=_step_or_default(step, 0.002), length=length, scale=prep_scale, **kwargs)
         return ts, f, Exx, "Frequency (Hz)", length
     elif type == 'lpc':
         from .rlpc import RLPC_formants
@@ -105,7 +105,7 @@ def _typed_sgram(x, fs, type, length, step=None, verbose=False, **kwargs):
         nfft = 2**kwargs.pop('nfft_order', 13)
         # The audio has already been resampled and preemphasized by sgram(), so don't do it again.
         fmtdf, A = RLPC_formants(x, fs, tf=int(fs//2), step=_step_or_default(step, 0.002), length=length, preemph=0.0, 
-                                 order=order, verbose=verbose, **kwargs)
+                                 order=order, verbose=verbose, scale=prep_scale, **kwargs)
         # LPC spectra are not windowed, so (as in nasality()) a correction puts them on the
         # same dB scale as a Blackman-Harris windowed FFT spectrum.
         window = windows.blackmanharris(int(length*fs))
@@ -123,7 +123,7 @@ def _typed_sgram(x, fs, type, length, step=None, verbose=False, **kwargs):
     elif type == 'bark':
         from ..auditory.audspec import Audspec
         aud = Audspec(fs=fs, step=_step_or_default(step, 0.005))
-        aud.make_zgram(x, fs, preemph=0, **kwargs)   # preemphasis was already applied by sgram()
+        aud.make_zgram(x, fs, preemph=0, scale=prep_scale, **kwargs)   # preemphasis was already applied by sgram()
         return aud.time_axis, aud.zfreqs, aud.zgram.T, "Frequency (Bark)", 0.05
     raise ValueError(f"Unknown sgram type {type!r}. Choose one of {SGRAM_TYPES}.")
 
@@ -131,7 +131,7 @@ def _typed_sgram(x, fs, type, length, step=None, verbose=False, **kwargs):
 @renamed_kwargs(w='length', l='length', s='step', step_sec='step', step_size='step')
 def sgram(x,fs, start=0, end=-1, tf=8000, band='wb', preemph = 0.94, font_size = 14,
     min_prop = None, save_name='', slice_time=-1, cmap='Greys', resize=True, ax=None,
-    type='fft', verbose=False, **kwargs):
+    type='fft', verbose=False, scale=True, **kwargs):
     """Make pretty good looking spectrograms
 
     * By default this function calls `compute_sgram()` (which calls scipy.signal.spectrogram) to calculate a magnitude spectrogram, which is then transformed to decibels, and passed to plt.imshow for plotting.  Other kinds of spectrogram can be chosen with the `type` parameter.
@@ -190,6 +190,8 @@ def sgram(x,fs, start=0, end=-1, tf=8000, band='wb', preemph = 0.94, font_size =
         * 'bark' - an auditory (critical band) spectrogram from `Audspec.make_zgram()`.  The frequency axis is in Bark.  The default step is 5 ms; pass `step` to change it.
     verbose : boolean, default = False
         print diagnostic messages.
+    scale : bool, float or None, default = True
+        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  The spectrogram levels (dB) are absolute, so they shift with the level of the audio, but the colors of the plot are set relative to the levels in the plotted spectrogram.  For `type='multitaper'` a string value (`'psd'`, `'nitime'` or `'amplitude'`) is passed to `compute_mt_sgram()` as its `scale` argument instead, and the audio is scaled as with `True`.  Use `scale=None` to analyze the audio at the level it already has, for example when a long recording is analyzed in chunks that were scaled together by one earlier call to `prep_audio()`.
     **kwargs :
         additional keyword arguments are passed to the function that computes the spectrogram.  Two keyword arguments work for every type of spectrogram: `step`, the time (in seconds) between spectra (each `type` has its own default, which is given above or is that of `compute_sgram()`), and `length`, the length (in seconds) of the analysis window.  `length` sets the window length of the 'fft', 'multitaper', 'cepstral' and 'lpc' types (for 'fft' it overrides the length implied by `band`), and is an error for 'mel' and 'bark'.  For example, `NW=4` for `type='multitaper'`, `step=0.002` or `order=12` for `type='fft'`, `lift=0.002` for `type='cepstral'`, `order=14` for `type='lpc'`, or `step=0.005` for `type='mel'`.
 
@@ -264,8 +266,11 @@ def sgram(x,fs, start=0, end=-1, tf=8000, band='wb', preemph = 0.94, font_size =
     cmap = plt.get_cmap(cmap)
     
     # ----------- condition waveform -----------------------
+    if isinstance(scale, str):  # compute_mt_sgram()'s own `scale` (a spectrum scaling), not prep_audio()'s
+        kwargs['scale'] = scale
+        scale = True
     x2, fs = prep_audio(x,fs, target_fs = target_fs, 
-                        preemph = preemph, verbose=verbose)
+                        preemph = preemph, scale=scale, verbose=verbose)
 
     i1 = int(start * fs)   # index of starting time: seconds to samples
     i2 = int(end * fs)     # index of ending time
@@ -276,7 +281,7 @@ def sgram(x,fs, start=0, end=-1, tf=8000, band='wb', preemph = 0.94, font_size =
     
     
     # ----------- compute the spectrogram ---------------------------------
-    ts,f,Sxx,ylabel,win = _typed_sgram(x2[i1:i2],fs,type,length,verbose=verbose,**kwargs)
+    ts,f,Sxx,ylabel,win = _typed_sgram(x2[i1:i2],fs,type,length,verbose=verbose,prep_scale=scale,**kwargs)
     
     # ------------ display in a matplotlib figure --------------------
     ts = np.add(ts,start)  # increment the spectrogram times by the start value

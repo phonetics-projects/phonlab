@@ -76,7 +76,7 @@ References
 
 @renamed_kwargs(s='step', l='length')
 @positive_step
-def CPP(x,fs, target_fs = 16000, smooth=2, norm=True, dBscale=True, f0_range = [60,400], length= 0.04, step=0.005):
+def CPP(x,fs, target_fs = 16000, smooth=2, norm=True, dBscale=True, f0_range = [60,400], length= 0.04, step=0.005, scale=True):
     '''Measure Cepstral Peak Prominence - an acoustic measure that has been shown to be highly correlated with 
 perceived breathy vocal quality (Hillenbrand & Houde, 1996).  This implementation drew inspiration and ideas from 
 John Kane's cpp() matlab function in the `covarep` repository.
@@ -104,6 +104,8 @@ Parameters
         Step size, of hops between analysis windows. The default is 5 milliseconds.  If `smooth` is non-zero the 
         `step` is ignored, and the step is 0.002 (2 milliseconds): the smoothing in time is only valid with the
         finer time resolution.
+    scale : bool, float or None, default = True
+        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  The cepstral peak prominence is somewhat level-dependent because the spectrum is zero-padded before the cepstrum is computed, and so is the `f0` estimate.  Use `scale=None` to analyze the audio at the level it already has, for example when a long recording is analyzed in chunks that were scaled together by one earlier call to `prep_audio()`.
 
 Returns
 =======
@@ -158,7 +160,7 @@ This example plots the cepstral peak prominence in a recording of "the Soviet Un
 
     '''
     y,fs = prep_audio(x, fs, target_fs=target_fs, 
-                      preemph=0.0, verbose=False)  # resample to 16kHz
+                      preemph=0.0, scale=scale, verbose=False)  # resample to 16kHz
 
     if smooth: step = 0.002  # faster framerate if smoothed
 
@@ -282,7 +284,7 @@ axis, the smoothed spectra and the cepstra (freqE, Exx, Cxx), as documented for 
 
 @renamed_kwargs(s='step', l='length', preemphasis='preemph')
 @positive_step
-def cepstral_smooth(x, fs, tf=5000, step=0.005, length=0.04, preemph=0.0, lift=0.003):
+def cepstral_smooth(x, fs, tf=5000, step=0.005, length=0.04, preemph=0.0, lift=0.003, scale=True):
     '''Smooth spectra by cepstral 'liftering' to remove the periodic source, leaving only the overall spectral envelope shape. 
 The implementation here borrows heavily from Seonju Kim's repository (https://github.com/hwang9u/pyceps).  
 
@@ -304,6 +306,8 @@ Parameters
         removed from the signal.  The default value of 3 ms means that cepstral components lower than 333Hz will be
         removed.  Smaller values of this parameter lead to more smoothing, and larger values lead to less spectral 
         smoothing.
+    scale : bool, float or None, default = True
+        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  The `Exx` and `Sxx` levels are absolute dB values, so they shift with the level of the audio.  Use `scale=None` to analyze the audio at the level it already has, for example when a long recording is analyzed in chunks that were scaled together by one earlier call to `prep_audio()`.
 
 Returns
 =======
@@ -359,7 +363,7 @@ References
     target_fs = int(tf*2)
     
     x,fs = prep_audio(x, fs, target_fs=target_fs, 
-                      preemph=preemph, verbose=False) 
+                      preemph=preemph, scale=scale, verbose=False) 
 
     ts,freqS,Sxx = compute_sgram(x,fs,length,step)
                               

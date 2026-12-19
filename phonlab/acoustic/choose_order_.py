@@ -42,7 +42,7 @@ Returns
     bounds = [120, 3000]
     if bounds[1] >= fs/2:
         bounds[1] = 0.9 * fs/2
-    vowel_band, fs = amplitude_envelope(x,fs,target_fs=fs,bounds=bounds)
+    vowel_band, fs = amplitude_envelope(x,fs,target_fs=fs,bounds=bounds,scale=None)  # only the location of the peak is used
 
     # ----- 2. take a frame of data at the peak in the bandpassed signal
     i = np.argmax(vowel_band) # find the location of the peak in the bandpassed signal

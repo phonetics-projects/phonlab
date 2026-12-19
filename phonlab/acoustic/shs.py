@@ -20,7 +20,7 @@ def _maxarg(x,axis = -1):
 
 @renamed_kwargs(s='step', l='length')
 @positive_step
-def get_f0_shs(x,fs, f0_range=[50,400], length=0.06, step=0.005, shr_threshold = 0.3, target_time=None):
+def get_f0_shs(x,fs, f0_range=[50,400], length=0.06, step=0.005, shr_threshold = 0.3, target_time=None, scale=True):
     ''' A pitch determination function implementing the subharmonic summation (SHS) algorithm proposed by Dik Hermes (1988), with a method of finding the relative amplitude of a subharmonic pitch (if there is evidence of a subharmonic) as suggested by Xuejing Sun (2002). The method is good at tracking pitch changes when the voice goes into creak, and is relatively insensitive to the setting of the f0_range parameter.  If you find that there is pitch halving, try increasing the shr_threshold, and if you find pitch doubling try decreasing shr_threshold and/or the top end of the f0_range.
 
     
@@ -42,6 +42,8 @@ Parameters
     target_time : float, default = None
         If a time value (in seconds) is given, a diagnostic figure comparable to Sun's Figure 1 
         will be produced for the frame at time target_time.
+    scale : bool, float or None, default = True
+        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  (This matters for the `rms` column, which is an absolute level.)  Use `scale=None` to analyze the audio at the level it already has, for example when a long recording is analyzed in chunks that were scaled together by one earlier call to `prep_audio()`.
 
 Returns
 =======
@@ -91,7 +93,7 @@ This example shows diagnostic plots from the get_f0_shs() function. The top left
 
     '''
     y,fs = prep_audio(x,fs,target_fs=16000,
-                      scale=True, verbose = False)
+                      scale=scale, verbose = False)
 
     top_freq = f0_range[1]*2.5
     
@@ -203,7 +205,7 @@ This example shows diagnostic plots from the get_f0_shs() function. The top left
     return DataFrame({'sec': ts, 'f0': F0, 'rms':rms, 'shr': SHR})
 
 @positive_step
-def _shr_pitch(x,fs, f0_range=[64,400], length=0.04, step=0.005, shr_threshold = 0.15, top_freq = 1000, target_time=None):
+def _shr_pitch(x,fs, f0_range=[64,400], length=0.04, step=0.005, shr_threshold = 0.15, top_freq = 1000, target_time=None, scale=True):
     '''An implementation of Xuejing Sun's (2002) SubHarmonic-to-Harmonic Ratio (SHR) pitch determination method.  
 This method is a variant of Hermes' (1988) subharmonic summation method.  In addition to computing pitch, the 
 function returns the SHR when there is a measureable subhamonic component, otherwise the value is NaN.  
@@ -281,7 +283,7 @@ This example shows diagnostic plots from the shr_pitch() function. The top left 
     Pitch trace produced by shr_pitch() function.
 
     '''
-    y,fs = prep_audio(x,fs,target_fs=16000)
+    y,fs = prep_audio(x,fs,target_fs=16000,scale=scale)
 
     frame_length = round(length*fs)
     half_frame = frame_length//2

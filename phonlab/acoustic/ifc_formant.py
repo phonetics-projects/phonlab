@@ -488,7 +488,7 @@ def ifc_warmup_numba(verbose=True):
 @renamed_kwargs(preemphasis='preemph')
 @positive_step
 def IFC_formants(x, fs, preemph = 0.94, speaker = 0, 
-                 parallel = True, verbose=False, frame_length=None, step=None):
+                 parallel = True, verbose=False, frame_length=None, step=None, scale=True):
     """Computes vowel formant values in audio of speech using the Inverse Filter Control method.
 
 The function uses the Watanabe/Ueda Inverse Filter Control (IFC) method of vowel formant tracking (Watanabe, 2001; Ueda et al., 2007) to estimate the first four vowel formants (the resonant frequencies of the vocal tract) in 20 ms frames at 10 ms intervals (by default; see `frame_length`).  The method can be quite a bit more accurate than LPC.  The analysis of the frames is accelerated by numba just in time (JIT) compilation into machine code, and the frames are analyzed in parallel on all available cores.  Therefore, the first call to `IFC_formants()` will be slower than subsequent calls, because of the time needed to compile (or load from the cache) the compiled functions.
@@ -555,6 +555,9 @@ parallel : boolean, default = True
 
 verbose : boolean, default = False
     True means print progress or warning messages
+
+scale : bool, float or None, default = True
+    Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  Formant frequencies do not depend on the level of the audio.  Use `scale=None` to analyze the audio at the level it already has, for example when a long recording is analyzed in chunks that were scaled together by one earlier call to `prep_audio()`.
 
 frame_length : float, default = None
     duration of the analysis frame in seconds.  With the default None:
@@ -664,7 +667,7 @@ Use Inverse Filter Control to track formants in a file
 
     y, fs = prep_audio(x, fs, target_fs = sr,  # resample to the analysis rate
                        preemph = preemph,  # apply preemphasis
-                       scale = True, verbose=verbose)  
+                       scale = scale, verbose=verbose)  
  
     centers, res = _ifc_analyze(y, fs, speaker, parallel, frame_length, step)
     if len(centers) == 0:

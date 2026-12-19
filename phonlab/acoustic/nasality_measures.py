@@ -97,7 +97,7 @@ with h1 and a1 marked.  Only this one frame is analyzed, and its spectra are com
 @positive_step
 def nasality(x,fs, order=-1, analysis_band=(100,1200),
              preemph = 0.96, length=0.03, step=0.005, lift=0.002, slice_time=-1, verbose=False,
-             index_smoothing=24, calibration="fixed", voicing_threshold=0.5, reference=None):
+             index_smoothing=24, calibration="fixed", voicing_threshold=0.5, reference=None, scale=True, fix_polarity=True):
 
     '''This function returns measures of nasality for voiced speech in a single (mono) recording: the 
     difference between the amplitude of the harmonic closest to F1 and the lowest harmonic (A1-H1), the 
@@ -188,6 +188,10 @@ def nasality(x,fs, order=-1, analysis_band=(100,1200),
             uses {"SD": (3.86, 1.26), "a1h1": (10.56, 5.28)}, pooled over three nasometer test recordings (2 talkers). 
             The per-recording means ranged from 3.2 to 4.3 for SD and from 9.2 to 12.4 for a1h1, so these constants 
             carry some talker and session variation.
+        scale : bool, float or None, default = True
+            Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  The `gain` column is proportional to the power of the audio, so it depends on the level.  (`scale` is passed on to `VAD()` and `RLPC_formants()`, and the audio is only rescaled after pre-emphasis if `scale` is not `None`.)  Use `scale=None` to analyze the audio at the level it already has, for example when a long recording is analyzed in chunks that were scaled together by one earlier call to `prep_audio()`.
+        fix_polarity : bool, default = True
+            Passed to `prep_audio()` (through `RLPC_formants()`; LPC spectra do not depend on the polarity).  With `True` a heuristic inverts the waveform if its largest peak is negative (so that positive pressure is a positive value).  The decision is made on the audio that is passed in, so different chunks of one recording can be treated differently.  When a long recording is analyzed in chunks, set the polarity of the whole recording once (`prep_audio(..., fix_polarity=True)`) and pass `fix_polarity=False` for each chunk.
 
     Returns
     =======
@@ -257,16 +261,16 @@ def nasality(x,fs, order=-1, analysis_band=(100,1200),
     if calibration not in ("recording", "fixed"):
         raise ValueError(f"nasality(): calibration must be 'recording' or 'fixed', not {calibration!r}")
     if calibration == "recording":
-        vad = VAD(x, fs)    # voicing probability, from the audio at its original sampling rate
+        vad = VAD(x, fs, scale=scale)    # voicing probability, from the audio at its original sampling rate
     
     x,fs = prep_audio(x, fs, target_fs=target_fs,  
-                      scale=True, preemph = preemph,
+                      scale=scale, preemph = preemph,
                       verbose = verbose)  # resample to target_fs
 
     # Pre-emphasis comes after scaling in prep_audio(), so scale the audio again.  This puts the narrow-band
     # spectra on the same amplitude scale as the audio that RLPC_formants() analyzes (it scales its input in the
     # same way), which the LPC gain relies on when the LPC and acoustic spectra are compared in the diagnostic plot.
-    x,fs = prep_audio(x, fs, target_fs=fs, scale=True, preemph=0.0)
+    x,fs = prep_audio(x, fs, target_fs=fs, scale=scale, preemph=0.0)
 
     # -------- get narrow-band spectra (dB) -----------------
     if verbose:
@@ -280,7 +284,7 @@ def nasality(x,fs, order=-1, analysis_band=(100,1200),
     # this call is why RLPC is different from other xxx_formants() functions.  In this function
     # we need both the fmtdf and the A matrix
     fmtdf, A =  RLPC_formants(x, fs, step=step, length=length, tf = top_freq, 
-                                      preemph=0.0, order=order, verbose=verbose)
+                                      preemph=0.0, order=order, verbose=verbose, scale=scale, fix_polarity=fix_polarity)
     if Sxx.shape[1] != A.shape[0]:
         raise RuntimeError(f"nasality(): {Sxx.shape[1]} spectra but {A.shape[0]} LPC frames; analysis frames do not line up")
 
@@ -355,7 +359,7 @@ def nasality(x,fs, order=-1, analysis_band=(100,1200),
 @positive_step
 def nasalance(filename, nasal_channel = 'left',
               diagnostic_plot = False,
-              start=0, end=-1, step=0.005):
+              start=0, end=-1, step=0.005, scale=-2):
     """Nasalance from a stereo nasometer file (nasal in one channel,
     oral in the other).  The channels are scaled to -2 dBFS within
     channel, then the amplitude envelope within the frequency band
@@ -380,6 +384,10 @@ def nasalance(filename, nasal_channel = 'left',
             The end time of the diagnostic plot (-1 means to the end of the file)
         step: float (default = 0.005)
             The intervals between successive nasalance measurements in the output dataframe.
+        scale: float or None (default = -2)
+            The peak level (dBFS) that each channel is scaled to, separately, by `prep_audio()` before the 
+            amplitude envelopes are found.  With `scale=None` the channels are not rescaled and the nasalance
+            depends on the recorded levels of the two channels.
     
     Returns
     =======
@@ -420,13 +428,14 @@ def nasalance(filename, nasal_channel = 'left',
     target_fs = 12000
 
     # prepare the audio
-    nas,fs = prep_audio(nas,raw_fs,target_fs=target_fs,scale=-2)
-    oro,fs = prep_audio(oro,raw_fs,target_fs=target_fs,scale=-2)
+    nas,fs = prep_audio(nas,raw_fs,target_fs=target_fs,scale=scale)
+    oro,fs = prep_audio(oro,raw_fs,target_fs=target_fs,scale=scale)
 
     # get the amplitude envelope of the nasal and oral channels
+    env_scale = None if scale is None else True  # amplitude_envelope() rescales as it always did, unless scale is None
     bounds = [200,1200]  # focus on the amplitude in the F1 band
-    nas_amp, fs = amplitude_envelope(nas,fs,target_fs=fs, bounds=bounds)
-    oro_amp, fs = amplitude_envelope(oro,fs,target_fs=fs, bounds=bounds)
+    nas_amp, fs = amplitude_envelope(nas,fs,target_fs=fs, bounds=bounds, scale=env_scale)
+    oro_amp, fs = amplitude_envelope(oro,fs,target_fs=fs, bounds=bounds, scale=env_scale)
     nas_amp += 0.01
     oro_amp += 0.01  # amplitude floor
 

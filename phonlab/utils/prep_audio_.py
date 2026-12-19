@@ -8,11 +8,65 @@ from .deprecation import renamed_kwargs
 # peak amplitude (as a fraction of full scale, 1.0) that scale=True normalizes to: -1 dBFS
 DEFAULT_PEAK = 0.89125
 
+# peak='voiced': the search for the loudest peak that is in voiced speech (see _voiced_peak())
+VOICED_BLOCK = 0.2        # seconds -- candidates are the peaks of the loudest blocks of this length
+VOICED_WINDOW = 0.3       # seconds of audio around a candidate peak that are analyzed with VAD()
+VOICED_STEP = 0.005       # seconds between VAD() frames
+VOICED_THRESHOLD = 0.8    # VAD() probability of voicing that counts as voiced
+VOICED_MIN_FRAMES = 8     # consecutive voiced frames (40 ms) needed within 50 ms of the peak
+VOICED_MAX_TRIES = 40     # candidates examined before giving up
+
+
+def _voiced_peak(x, fs):
+    """Find the largest absolute amplitude of `x` that occurs during voicing.
+
+    The loudest blocks of `x` (`VOICED_BLOCK` seconds long) are examined in order of their peak amplitude.
+    The audio around the peak of a block (`VOICED_WINDOW` seconds) is analyzed with `VAD()`.  The peak
+    is accepted if at least `VOICED_MIN_FRAMES` consecutive frames within 50 ms of it have a probability of
+    voicing above `VOICED_THRESHOLD`.  Sustained voicing is required, because a click or a short burst
+    in an otherwise quiet window can make a single frame look voiced.
+
+    Returns (peak, found, tries): the peak amplitude (`None` if no candidate was accepted), whether one was
+    accepted, and the number of candidates examined.
+    """
+    from ..acoustic.vad import VAD    # imported here because VAD() calls prep_audio()
+
+    a = np.abs(np.asarray(x, dtype=np.float64))
+    half = int(round(VOICED_WINDOW * fs / 2))
+    if len(a) < 2 * half:
+        return None, False, 0
+    nb = max(1, int(round(VOICED_BLOCK * fs)))
+    nblocks = -(-len(a) // nb)
+    padded = np.pad(a, (0, nblocks * nb - len(a)))
+    blocks = padded.reshape(nblocks, nb)
+    bmax = blocks.max(axis=1)
+    order = np.argsort(bmax)[::-1]
+
+    tries = 0
+    for b in order[:VOICED_MAX_TRIES]:
+        if bmax[b] <= 0:
+            break
+        tries += 1
+        i = int(b * nb + np.argmax(blocks[b]))
+        i = min(i, len(a) - 1)
+        start = min(max(i - half, 0), len(a) - 2 * half)   # a window of constant length, inside x
+        frames = VAD(np.asarray(x[start:start + 2 * half], dtype=np.float64), fs, step=VOICED_STEP)
+        t_peak = (i - start) / fs
+        near = frames.probv.to_numpy()[((frames.sec - t_peak).abs() <= 0.05).to_numpy()]
+        run = best = 0
+        for voiced in near > VOICED_THRESHOLD:
+            run = run + 1 if voiced else 0
+            best = max(best, run)
+        if best >= VOICED_MIN_FRAMES:
+            return float(a[i]), True, tries
+    return None, False, tries
+
+
 
 @renamed_kwargs(pre='preemph')
 def prep_audio(x, fs, target_fs=32000, preemph = 0, scale = True, 
                add_tiny_noise = True, outtype = "float", pad_to = 0.0,
-               fix_polarity = False, verbose = False):
+               fix_polarity = False, verbose = False, peak = 'absolute'):
     """Prepare an array of audio waveform samples for acoustic analysis. 
     
 Parameters
@@ -59,6 +113,14 @@ Parameters
     verbose : boolean, default = False
         Print information about the processing.
 
+    peak : string {"absolute", "voiced"}, default = "absolute"
+        Which peak `scale` sets to the target level.
+
+        - **"absolute"** is the largest absolute sample value in the audio.  A click, a pop or a burst of noise that is louder than the speech then sets the level of everything else.
+        - **"voiced"** is the largest absolute sample value that occurs in voiced speech.  The loudest peaks in the audio are tried in order of amplitude.  Each is accepted if `VAD()` finds voicing sustained for at least 40 ms around it (8 consecutive 5 ms frames with a probability of voicing above 0.8), and otherwise skipped.  Peaks that are not in voicing (clicks, taps, short bursts of noise) do not set the level, so they can end up above the target level (and above full scale, which `outtype = "int"` clips).  If no voiced peak is found (for example in a recording with no voiced speech in it, or one that is shorter than 0.3 seconds) a warning is issued and the absolute peak is used.  Sustained noise or tones that `VAD()` scores as voiced are not rejected, so a long burst of noise can still set the level.  The search takes a fraction of a second for a recording of a few minutes, so it is best used once on the whole recording, before chunks are cut from it.
+
+        `peak` has no effect if `scale` is `None` or `False`.
+
 
 Returns
 =======
@@ -94,6 +156,9 @@ Take the right channel, and resample to 16,000 Hz
 
     """
     
+    if peak not in ('absolute', 'voiced'):
+        raise ValueError(f"prep_audio(): peak must be 'absolute' or 'voiced', not {peak!r}")
+
     if target_fs == None:
         target_fs = fs
         
@@ -118,9 +183,20 @@ Take the right channel, and resample to 16,000 Hz
         if target_peak is not None:
             if verbose:
                 print(f"Prep Audio: Scale amplitude to be {target_peak*100:.1f} of full scale")
-            peak = np.max(np.abs(x2))
-            if peak > 0:
-                x2 = x2 / peak * target_peak
+            ref_peak = np.max(np.abs(x2))
+            if peak == 'voiced' and ref_peak > 0:
+                voiced_peak, found, tries = _voiced_peak(x2, target_fs)
+                if found:
+                    if verbose:
+                        print(f"Prep Audio: the voiced peak ({voiced_peak:.4g}) was found after trying {tries} peak(s); "
+                              f"the overall peak is {ref_peak:.4g}")
+                    ref_peak = voiced_peak
+                else:
+                    warnings.warn("Prep Audio: no peak in voiced speech was found, so the audio is scaled by its "
+                                  "overall peak (peak='voiced' needs at least 0.3 seconds of audio with voicing in it).",
+                                  UserWarning, stacklevel=2)
+            if ref_peak > 0:
+                x2 = x2 / ref_peak * target_peak
             # else: x2 is all zeros (a fully silent signal) -- dividing by peak here would be a
             # divide by zero, producing nan/inf that then propagates through everything downstream.
             # Leave x2 as is.

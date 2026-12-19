@@ -9,7 +9,7 @@ from ..utils.validate import positive_step, step_samples
 
 @renamed_kwargs(s='step', l='length')
 @positive_step
-def HNR(x,fs, f0_range = [64,400], length= 0.06, step=0.005, target_time = None):
+def HNR(x,fs, f0_range = [64,400], length= 0.06, step=0.005, target_time = None, scale = True, fix_polarity = True):
     '''Compute the Harmonics-to-Noise Ratio using the Cepstrum-Based method given by de Krom (1993).
 The matlab implementation by Yen-Liang Shue (2009) which is a part of the VoiceSauce collection of 
 software provided some valuable pointers in how to implement de Krom's method.  One difference between
@@ -36,6 +36,10 @@ Parameters
     target_time : float, default = None
         If a time value (in seconds) is given, diagnostic matplotlib plots of the spectrum and cepstrum 
         will be produced.
+    scale : bool, float or None, default = True
+        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  Use `scale=None` to analyze the audio at the level it already has, for example when a long recording is analyzed in chunks that were scaled together by one earlier call to `prep_audio()`.
+    fix_polarity : bool, default = True
+        Passed to `prep_audio()`.  With `True` a heuristic inverts the waveform if its largest peak is negative (so that positive pressure is a positive value).  The decision is made on the audio that is passed in, so different chunks of one recording can be treated differently.  When a long recording is analyzed in chunks, set the polarity of the whole recording once (`prep_audio(..., fix_polarity=True)`) and pass `fix_polarity=False` for each chunk.
     
 Returns
 =======
@@ -79,7 +83,7 @@ at time 2.1 seconds in the file 'sf3_cln.wav'. In the top panel we see the log m
 
     '''
     x,fs = prep_audio(x,fs,target_fs=16000,
-                      scale=True, fix_polarity=True)
+                      scale=scale, fix_polarity=fix_polarity)
     
     frame_length = int(length*fs)
     hop = step_samples(step, fs)

@@ -2,7 +2,7 @@ import numpy as np
 import scipy
 from ..utils.prep_audio_ import prep_audio
 
-def amplitude_envelope(x, fs, bounds = [], target_fs=22050, cutoff=30, order=2 ):
+def amplitude_envelope(x, fs, bounds = [], target_fs=22050, cutoff=30, order=2, scale=True):
     """ Get the amplitude envelope of an audio signal.  
     
     This routine rectifies the audio signal and then low pass filters it.  This is different from calculating an RMS amplitude contour because it gives an amplitude measurement at each point in the audio rather than measuring amplitude in discrete windows.  The filter is scipy.signal.sosfiltfilt() - a very stable filter that introduces no phase shift in the output waveform.
@@ -23,6 +23,8 @@ def amplitude_envelope(x, fs, bounds = [], target_fs=22050, cutoff=30, order=2 )
         cutoff freq. for the low-pass envelope filter.
     order : int, default = 2
         order of the low-pass envelope filter
+    scale : bool, float or None, default = True
+        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before the envelope is measured, so the envelope does not depend on the level of the input.  Use `scale=None` to measure the envelope at the level the audio already has (the envelope is proportional to the amplitude of the signal), for example when a long recording is processed in chunks that were scaled together by one earlier call to `prep_audio()`.
     
     Returns
     =======
@@ -59,7 +61,7 @@ def amplitude_envelope(x, fs, bounds = [], target_fs=22050, cutoff=30, order=2 )
     """
     y = np.copy(x)
     y, fs = prep_audio(y,fs, target_fs = target_fs, preemph=0, 
-                       add_tiny_noise=False, verbose=False)
+                       add_tiny_noise=False, scale=scale, verbose=False)
 
     if bounds:
         coefs = scipy.signal.butter(8, bounds, fs=fs, btype='bandpass', output='sos')

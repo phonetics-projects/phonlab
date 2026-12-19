@@ -60,7 +60,7 @@ def _window_sum(w, hop):
 @renamed_kwargs(s='step', l='length')
 @positive_step
 def lpcresidual(y, fs, target_fs=16000, order = 18, length=0.04, step=0.005, window='cosine',
-                gain='speech', normalize=True):
+                gain='speech', normalize=True, scale=True, fix_polarity=True):
     """Compute the residual signal which results from filtering the input audio array **y** 
 using LPC inverse filtering. This signal is useful in voice quality and periodicity routines, and
 (with `gain=None`) as an excitation source for source-filter resynthesis.
@@ -111,6 +111,10 @@ Parameters
         Divide the residual by its peak absolute value, so that the largest sample is 1.0.  If False, the
         residual keeps its level, which is that of the prediction error of the audio after it has been
         resampled and scaled by `prep_audio()` (see `gain`).
+    scale : bool, float or None, default = True
+        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  With `normalize=True` (the default) the output level does not depend on `scale`.  With `normalize=False` the residual is proportional to the level of the audio, so to get the same residual for every chunk of a long recording scale the recording once, pass `scale=None`, and use `normalize=False`.  Use `scale=None` to analyze the audio at the level it already has, for example when a long recording is analyzed in chunks that were scaled together by one earlier call to `prep_audio()`.
+    fix_polarity : bool, default = True
+        Passed to `prep_audio()`.  With `True` a heuristic inverts the waveform if its largest peak is negative (so that positive pressure is a positive value).  The decision is made on the audio that is passed in, so different chunks of one recording can be treated differently.  When a long recording is analyzed in chunks, set the polarity of the whole recording once (`prep_audio(..., fix_polarity=True)`) and pass `fix_polarity=False` for each chunk.
 
 Returns
 =======
@@ -133,7 +137,7 @@ Raises
         raise ValueError(f"lpcresidual(): gain must be 'speech' or None, not {gain!r}")
 
     # 1. Resample and Pre-process
-    x, fs = prep_audio(y, fs, target_fs=target_fs, preemph=0, fix_polarity=True)
+    x, fs = prep_audio(y, fs, target_fs=target_fs, preemph=0, scale=scale, fix_polarity=fix_polarity)
     x = x.astype(np.float32) # Use float32 for speed and memory efficiency
     
     frame_length = int(fs * length)

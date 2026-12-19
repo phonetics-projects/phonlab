@@ -439,7 +439,7 @@ def tvlptoformants(all_ak, frame_length_samples, step, fs,
 
 
 def tvlp_batch(x, fs, frame_length, p, q, norm, qcp=True, 
-               f0median=200, max_iter=10, verbose=False):
+               f0median=200, max_iter=10, verbose=False, scale=True, fix_polarity=True):
     """
     Process long audio files in parallel using Numba.
     Returns only time-varying coefficients (aki matrices are not stored).
@@ -456,7 +456,7 @@ def tvlp_batch(x, fs, frame_length, p, q, norm, qcp=True,
         # gain=None keeps the results of 0.1.0.  (With the default gain='speech' the glottal closure instants of the synthetic
         # very low pitched rumble in test_tvlp_low_frequency.py are as good or better, but one of them moves by 17 ms and
         # the median F4 of the TVLP analysis moves from 680 to 758 Hz, so TVLP's results are sensitive to a few instants.)
-        gci_df,mbs,resid = gci(x,fs,f0median, target_fs=fs,order=None,cthresh=0.0, gain=None)
+        gci_df,mbs,resid = gci(x,fs,f0median, target_fs=fs,order=None,cthresh=0.0, gain=None, scale=scale, fix_polarity=fix_polarity)
         w = qcp_wt(x, gci_df['sec'], fs)
     else:
         w = np.ones(len(x), dtype=np.float32)
@@ -630,7 +630,7 @@ def tvlp_warmup_numba(verbose=True):
 @positive_step
 def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3, 
                   norm='l2', qcp=True, step=0.01, nformants=4, f0median=200, preemph=0.95,
-                  min_freq=None, max_bandwidth=800, use_parallel=False, verbose=False):
+                  min_freq=None, max_bandwidth=800, use_parallel=False, verbose=False, scale=True, fix_polarity=True):
     """
     This formant tracking function implements the time-varying, pitch synchronous, method that was described by Gowda et al. (2020).  The most important innovation of this method is that it smooths the Linear Prediction coefficients over time, providing a continuity constraint at the level of the LP coefficients. The second most important feature of the method is that (like Robust LPC) the method can optionally weight the audio samples pitch synchronously so the LP coefficients are calculated from the glottal closed phase where the assumptions of LPC analysis are better met.  The third innovation, which also seems to be both the most computationally costly and least important for good formant tracking, is that the LP coefficients can be calculated minimizing the L1 (city-block) norm rather than the default L2 norm (Euclidean distance).  The L1 norm is much slower than the L2 norm and results in almost no change in the derived formant frequencies.   
 
@@ -672,6 +672,10 @@ def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3,
         Note: Usually doesn't work in Jupyter notebooks, set to False for notebooks
     verbose : bool, default=False
         Print progress
+    scale : bool, float or None, default = True
+        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  Use `scale=None` to analyze the audio at the level it already has, for example when a long recording is analyzed in chunks that were scaled together by one earlier call to `prep_audio()`.
+    fix_polarity : bool, default = True
+        Passed to `prep_audio()` (and through `gci()` for the glottal closure instants).  With `True` a heuristic inverts the waveform if its largest peak is negative (so that positive pressure is a positive value).  The decision is made on the audio that is passed in, so different chunks of one recording can be treated differently.  When a long recording is analyzed in chunks, set the polarity of the whole recording once (`prep_audio(..., fix_polarity=True)`) and pass `fix_polarity=False` for each chunk.
     
     Returns
     =======
@@ -699,9 +703,9 @@ def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3,
 
     target_fs = tf * 2
     x, fs = prep_audio(x, fs, target_fs = target_fs,
-                       scale = True,
+                       scale = scale,
                        preemph = preemph,
-                       fix_polarity = True,
+                       fix_polarity = fix_polarity,
                        pad_to=length,
                        verbose = verbose)
     frame_length_samples = round(length * fs)  # must match prep_audio()'s pad_to rounding, or the reshape in tvlp_batch() breaks
@@ -740,7 +744,7 @@ def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3,
     
     all_ak = tvlp_batch(
         x, fs, frame_length=frame_length_samples, p=p, q=q, 
-        norm=norm, qcp=qcp, f0median=f0median, verbose=verbose
+        norm=norm, qcp=qcp, f0median=f0median, verbose=verbose, scale=scale, fix_polarity=fix_polarity
     )
     
     if verbose:

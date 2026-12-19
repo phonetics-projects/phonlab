@@ -3,7 +3,7 @@ from scipy.signal import iirpeak,filtfilt,windows, convolve, find_peaks
 from scipy import fft
 from ..utils.prep_audio_ import prep_audio
 
-def h2h1(resid,fs,f0df,f0med=None,use_ac=True,length=None):
+def h2h1(resid,fs,f0df,f0med=None,use_ac=True,length=None,scale=True):
     '''Estimate the amplitude ratio of harmonic 2 and harmonic 1, in decibels.  This function 
 uses the method described by Drugman, Kane & Gobl (2012), and was inspired by the matlab
 function `get_creak_h2h1()` published in the Covarep Matlab repository of speech analysis software.  
@@ -40,6 +40,8 @@ Parameters
         By default it is twice the first `sec` in `f0df`, which is the window length of the f0 function when `f0df`
         starts with its first frame (e.g. 0.05 for `get_f0_acd()`).  If you give `h2h1()` a dataframe that does not start at the first frame (for
         example one that has been filtered to the voiced frames), pass the window length of the f0 analysis here.
+    scale : bool, float or None, default = True
+        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  The `h2h1` ratio does not depend on the level of the audio.  Use `scale=None` to analyze the audio at the level it already has, for example when a long recording is analyzed in chunks that were scaled together by one earlier call to `prep_audio()`.
         
 Returns
 =======
@@ -83,7 +85,7 @@ Example
         
     '''
     x,fs = prep_audio(resid, fs, target_fs = 16000, 
-                      scale = True, verbose=False)
+                      scale = scale, verbose=False)
 
     # The analysis window is centered on the time of each row of the f0 dataframe, so no assumption is made
     # about the step between rows, or about the first row being the first frame of the f0 analysis.

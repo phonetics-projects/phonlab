@@ -193,7 +193,7 @@ class Audspec(object):
 
 
 
-    def make_zgram(self, x, fs, target_fs=16000, preemph = 0, **kwargs):
+    def make_zgram(self, x, fs, target_fs=16000, preemph = 0, scale=True, **kwargs):
         '''Make an auditory spectrogram by creating an acoustic spectrogram and then applying critical-band filters to it, using the filter shapes described by Patterson (1976).  The function creates the auditory spectrogram and stores it in `self.zgram`.
 
 Parameters
@@ -208,6 +208,9 @@ fs : int, default = 16000
 preemp : float, default = 1.0
     The amount of preemphasis to apply before filtering.
 
+scale : bool, float or None, default = True
+    Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  The levels of the auditory spectrogram (and the noise floor that is added to it, which is in the units of 16 bit integers) depend on the level of the audio.  Use `scale=None` to analyze the audio at the level it already has, for example when a long recording is analyzed in chunks that were scaled together by one earlier call to `prep_audio()`.
+
 **kwargs: dict, optional
     Keyword arguments to be passed to scipy.fft.rfft() 
 
@@ -221,7 +224,7 @@ R. D. Patterson (1976) Auditory filter shapes derived with noise stimuli. `J. Ac
         x, fs = prep_audio(x, fs = fs, 
                            target_fs = self.fs, 
                            preemph = preemph,
-                           scale=True)
+                           scale=scale)
         
         (sgram, self.time_axis) = self._make_sgram(x, kwargs)
         self.sgram = sgram + self.loud
