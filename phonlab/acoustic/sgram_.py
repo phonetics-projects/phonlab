@@ -63,8 +63,9 @@ def _step_or_default(step, default):
     return check_step(step, 'sgram')
 
 
-def _typed_sgram(x, fs, type, length, step=None, verbose=False, **kwargs):
-    """Compute a spectrogram of the requested `type` and return it in the common layout used by `sgram()`.
+def typed_sgram(x, fs, type, length, step=None, verbose=False, **kwargs):
+    """Compute a spectrogram of the requested `type` and return it in the common layout used by `sgram()`.  This
+    function is called in phon.sgram() to provide the range of spectrograms defined by the "type" variable.
 
     `length` is the analysis window length (sec), or None to use the default of the `type`.  `step` is the
     time between spectra (sec), or None to use the default of the `type`.
@@ -275,7 +276,7 @@ def sgram(x,fs, start=0, end=-1, tf=8000, band='wb', preemph = 0.94, font_size =
     
     
     # ----------- compute the spectrogram ---------------------------------
-    ts,f,Sxx,ylabel,win = _typed_sgram(x2[i1:i2],fs,type,length,verbose=verbose,**kwargs)
+    ts,f,Sxx,ylabel,win = typed_sgram(x2[i1:i2],fs,type,length,verbose=verbose,**kwargs)
     
     # ------------ display in a matplotlib figure --------------------
     ts = np.add(ts,start)  # increment the spectrogram times by the start value

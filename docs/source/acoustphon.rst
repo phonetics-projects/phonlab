@@ -9,6 +9,7 @@ Spectrogram/waveform
 .. autofunction:: phonlab.compute_mt_sgram
 .. autofunction:: phonlab.tandem_spectrum
 .. autofunction:: phonlab.cepstral_smooth
+.. autofunction:: phonlab.typed_sgram
 
 Amplitude Contour
 -----------------
