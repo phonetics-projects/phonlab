@@ -271,5 +271,5 @@ def gci_sedreams(*args, **kwargs):
     """Deprecated name of `gci()`."""
     import warnings
     warnings.warn("gci_sedreams() has been renamed gci(). The name gci_sedreams() still works for now, but is "
-                  "deprecated and will be removed in a future release.", DeprecationWarning, stacklevel=2)
+                  "deprecated and will be removed in a future release.", FutureWarning, stacklevel=2)
     return gci(*args, **kwargs)

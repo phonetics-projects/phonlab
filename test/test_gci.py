@@ -82,7 +82,7 @@ def test_gci_sedreams_is_a_deprecated_name_of_gci():
     np.random.seed(0)
     new = phon.gci(x, 16000, f0median=120)
     np.random.seed(0)
-    with pytest.warns(DeprecationWarning, match="renamed gci"):
+    with pytest.warns(FutureWarning, match="renamed gci"):
         old = phon.gci_sedreams(x, 16000, f0median=120)
     np.testing.assert_array_equal(new[0].to_numpy(), old[0].to_numpy())
 

@@ -14,6 +14,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+pytestmark = pytest.mark.filterwarnings("ignore:track_formants:FutureWarning")  # deprecated, still tested
+
 import phonlab as phon
 from pathlib import Path
 

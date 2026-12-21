@@ -26,12 +26,12 @@ Formant Tracking
 .. autofunction:: phonlab.IFC_formants
 .. autofunction:: phonlab.ifc_speaker_params
 .. autofunction:: phonlab.DPPT_formants
-.. autofunction:: phonlab.track_formants	
 .. autofunction:: phonlab.formant_to_df
 .. autofunction:: phonlab.choose_order
 .. autofunction:: phonlab.get_deltaF
 .. autofunction:: phonlab.deltaF_norm
 .. autofunction:: phonlab.resize_vt
+.. autofunction:: phonlab.track_formants
 
 Pitch Tracking
 --------------

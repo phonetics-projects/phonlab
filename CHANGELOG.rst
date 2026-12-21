@@ -45,6 +45,17 @@ Breaking changes
   cycle** (``scale`` and ``fix_polarity`` for ``DPPT_formants()``, ``scale`` for ``h2h1()``).  ``burst()`` does
   not rescale the audio it is given.
 
+Deprecated
+~~~~~~~~~~
+
+* **track_formants() is deprecated and will be removed in 0.4.0.**  It gives a ``FutureWarning``.  Use
+  ``LPC_formants()``, ``IFC_formants()`` or ``RLPC_formants()`` instead.  ``track_formants(x, fs)`` is
+  ``LPC_formants(x, fs, preemph=1.0)``, and ``track_formants(x, fs, method='ifc')`` is
+  ``IFC_formants(x, fs, preemph=1.0)``.  The new functions do not return the ``rms``, ``f0`` and ``c``
+  columns: use ``get_rms()`` and ``get_f0()``.
+* **gci_sedreams() now gives a** ``FutureWarning`` **instead of a** ``DeprecationWarning`` **(which Python hides
+  unless the code that calls it is in the main script).**  Use ``gci()``.
+
 Added
 ~~~~~
 

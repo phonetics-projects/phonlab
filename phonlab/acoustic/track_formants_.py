@@ -3,6 +3,7 @@ from scipy import signal
 from scipy import fft
 import librosa
 import math
+import warnings
 import functools
 from numba import njit, prange
 from pandas import DataFrame
@@ -1206,8 +1207,20 @@ def IFC_tracking(x, fs, preemph = 0.94, f0_range = [63,400], speaker=0, verbose 
 def track_formants(x,fs, method='lpc', preemph = 1.0, 
                    f0_range = [63,400], speaker = 0, 
                    order= -1, verbose = False, scale = True):
-    """***Deprecated - use one of the ###_formants() functions***
-    
+    """Computes the vowel formant values in audio of speech.  **Deprecated: use** `IFC_formants()`, `LPC_formants()` **or** `RLPC_formants()` **instead.**
+
+.. deprecated:: 0.3.0
+   `track_formants()` will be removed in phonlab 0.4.0.  Replace the call as follows, and use `get_rms()` and
+   `get_f0()` if you need the ``rms``, ``f0`` and ``c`` columns, which the new functions do not return.
+
+   ============================================  ==========================================
+   Old call                                      New call
+   ============================================  ==========================================
+   ``track_formants(x, fs)``                     ``LPC_formants(x, fs, preemph=1.0)``
+   ``track_formants(x, fs, method='ifc')``       ``IFC_formants(x, fs, preemph=1.0)``
+   (no equivalent)                               ``RLPC_formants(x, fs)``
+   ============================================  ==========================================
+
 Computes the vowel formant values in audio of speech.
     
 The function uses either LPC analysis or the IFC method to calculate vowel formants (the resonant frequencies of the vocal tract) and then returns a dataframe of measurements (formants, f0, voicing, and amplitude) at 10ms intervals for the duration of sound.
@@ -1322,7 +1335,9 @@ the spectrogram of `x`, and the seaborn graphics package is used to add the form
    Plotting the formants found by `track_formants(... method='ifc')`, on the spectrogram of the utterance.
 
 """
-
+    warnings.warn("track_formants() is deprecated and will be removed in phonlab 0.4.0. "
+                  "Use IFC_formants(), LPC_formants() or RLPC_formants() instead.",
+                  FutureWarning, stacklevel=2)
     if method not in TRACKING_METHODS:
         raise ValueError(f"track_formants(): unknown method {method!r}; "
                          f"expected one of {', '.join(map(repr, TRACKING_METHODS))}")
