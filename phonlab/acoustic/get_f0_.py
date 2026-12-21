@@ -26,7 +26,8 @@ def get_rms(y, fs, step=0.005, length=0.04, scale=False):
         length : float, default = 0.04
             Length (in seconds) of the analysis windows. The default is 40 milliseconds.
         scale : boolean, default = False
-            optionally scale the rms amplitude to maximum peak.
+            optionally scale the rms amplitude to maximum peak. When a long audio file is processed
+            chunks keep `scale=False`.
 
     Returns
     =======
@@ -80,7 +81,7 @@ def get_f0(y, fs, f0_range = [63,400], step= 0.005, scale = True):
         step : float, default = 0.005
             "Hop" interval between successive analysis windows. The default is 5 milliseconds
         scale : bool, float or None, default = True
-            Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  (This matters for the `rms` column, which is an absolute level.)  **When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.**  This is required because the `rms` column is an absolute level; with `scale=True` each chunk would be scaled to its own peak, so the values would differ from chunk to chunk.
+            Passed to `prep_audio()`. When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.
 
     Returns
     =======
@@ -224,7 +225,7 @@ Parameters
     step : float, default = 0.005
         "Hop" interval between successive analysis windows. The default is 5 milliseconds
     scale : bool, float or None, default = True
-        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  (This matters for the `rms` column, which is an absolute level.)  **When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.**  This is required because the `rms` column is an absolute level; with `scale=True` each chunk would be scaled to its own peak, so the values would differ from chunk to chunk.
+        Passed to `prep_audio()`. When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.
     fix_polarity : bool, default = True
         Passed to `prep_audio()` (through `lpcresidual()`; the harmonic summation uses magnitude spectra, so the polarity does not change `f0`).  With `True` a heuristic inverts the waveform if its largest peak is negative (so that positive pressure is a positive value).  The decision is made on the audio that is passed in, so different chunks of one recording can be treated differently.  When a long recording is analyzed in chunks, set the polarity of the whole recording once (`prep_audio(..., fix_polarity=True)`) and pass `fix_polarity=False` for each chunk.
 
@@ -308,7 +309,7 @@ def get_f0_ac(y, fs, f0_range = [60,400], length=0.05, step=0.005, scale=True):
         step : float, default = 0.005
             "Hop" interval between successive analysis windows. The default is 5 milliseconds  
         scale : bool, float or None, default = True
-            Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  Use `scale=None` to analyze the audio at the level it already has, for example when a long recording is analyzed in chunks that were scaled together by one earlier call to `prep_audio()`.
+            Passed to `prep_audio()`.   When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.
             
     Returns
     =======
@@ -428,7 +429,7 @@ Parameters
     min_height: numeric, default = 0.6
         As a proportion of the range between the lowest amplitude in the spectrum and the highest, only peaks above `min_height` will be considered to be harmonics. The value that is passed to find_peaks() is: `amplitude_min + min_height*(amplitude_range)`. 
     scale : bool, float or None, default = True
-        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  (The level matters for the `rms` column, and also for `f0`, `C` and `h1h2`, because a small constant is added to the spectrum before it is converted to dB.)  **When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.**  This is required because the `rms` column is an absolute level, and `f0`, `C` and `h1h2` also change with the level; with `scale=True` each chunk would be scaled to its own peak, so the values would differ from chunk to chunk.
+        Passed to `prep_audio()`. When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.
 
 Returns
 =======

@@ -67,11 +67,10 @@ def VAD(y, fs, f0_range=[63, 400], step=0.005, threshold=0.8, scale=True):
             Frames that have a value of **probv** greater than this will have
             **voiced** = True,  
         scale : bool, float or None, default = True
-            Passed to `prep_audio()` (through `CPP()` and `amplitude_envelope()`).  The logistic regression
-            uses the absolute level of the amplitude envelope (`amp`) and was trained on audio that was
-            peak-normalized to -1 dBFS (`scale=True`).  When a long recording is analyzed in chunks, scale the
-            whole recording once with `prep_audio()` and then pass `scale=None`, so that every chunk is
-            analyzed at the same level.
+            Passed to `prep_audio()`.  The algorithm was trained on audio that was
+            peak-normalized to -1 dBFS (the default value when `scale=True`).  When a long recording
+            is analyzed in chunks, scale the whole recording once with `prep_audio(scale=True)` and
+            then pass `scale=None` to this function, so that every chunk is analyzed at the same level.
 
     Returns
     =======

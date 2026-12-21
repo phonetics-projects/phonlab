@@ -105,7 +105,7 @@ Parameters
         `step` is ignored, and the step is 0.002 (2 milliseconds): the smoothing in time is only valid with the
         finer time resolution.
     scale : bool, float or None, default = True
-        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  The cepstral peak prominence is somewhat level-dependent because the spectrum is zero-padded before the cepstrum is computed, and so is the `f0` estimate.  **When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.**  This is required because `cpp` (and, in some frames, `f0`) changes with the level of the audio; with `scale=True` each chunk would be scaled to its own peak, so the values would differ from chunk to chunk.
+        Passed to `prep_audio()`.  When a long recording is processed in chunks, scale the whole recording once with `prep_audio(scale=True)` and pass `scale=None` for every chunk.
 
 Returns
 =======
@@ -167,23 +167,11 @@ This example plots the cepstral peak prominence in a recording of "the Soviet Un
     quef, sec, Sxx = compute_cepstrogram(y, fs, dBscale, length, step)
     
     if smooth:
-        # Equivalent to gaussian_filter(Sxx, sigma=smooth, truncate=3), but ~20% faster: Sxx has
-        # far more frames than quefrency bins, and gaussian_filter's fixed axis order runs its
-        # expensive large-axis pass over that axis while it has a large stride (each step jumps
-        # a full row), which is slow regardless of array size. Filtering the small, already
-        # -contiguous quefrency axis first, then transposing so the large axis is contiguous for
-        # its own pass, keeps both 1D passes on a contiguous axis. A Gaussian filter is
-        # separable, so pass order doesn't change the result (beyond float32 rounding noise).
         Sxx = gaussian_filter1d(Sxx, sigma=smooth, truncate=3, axis=1)
         Sxx = np.ascontiguousarray(Sxx.T)
         Sxx = gaussian_filter1d(Sxx, sigma=smooth, truncate=3, axis=1)
         Sxx = Sxx.T
 
-    # NaN can still reach here (e.g. prep_audio's peak-normalization divides by zero on a fully
-    # silent signal), but +-inf can't any more now that compute_cepstrogram() clamps away from
-    # zero before every log -- so check only for NaN, and skip the write entirely on the (usual)
-    # case where there isn't one, instead of np.nan_to_num()'s unconditional full-array copy
-    # plus separate isnan/isposinf/isneginf passes.
     nan_mask = np.isnan(Sxx)
     if nan_mask.any():
         Sxx[nan_mask] = 0.0
@@ -271,13 +259,7 @@ axis, the smoothed spectra and the cepstra (freqE, Exx, Cxx), as documented for 
     Cxx = fft.irfft(Sxx, axis=0, workers=-1)   # cepstrogram, all frames in one batched call spread over all cores
     nbins = Cxx.shape[0]
     nl = _lift_samples(lift, fs, nbins)         # lift value in samples (from seconds)
-    # Lifter: keep only quefrencies shorter than `lift`, and return to the frequency axis.  The mirrored
-    # cepstrum has 2*nbins-1 points, so bin k of the smoothed spectrum is at angle 2 pi k/(2 nbins-1).
-    # Because only `lift` coefficients survive, this is evaluated directly (see _lifter_envelope()).
     Exx = _lifter_envelope(Cxx[:nl + 1], 2*np.pi*np.arange(nbins)/(2*nbins - 1))
-    # Bin k of the smoothed spectrum is at the angle 2 pi k/(2 nbins-1) (see above), which is the frequency
-    # k*fs/(2 nbins-1).  (The first bin is at 0 Hz and the last one just below the Nyquist frequency.  Before 0.2.0
-    # the axis was shifted up by one bin, (k+1)*fs/(2 nbins), so it was off by up to 1 Hz.)
     freqE = np.arange(nbins)*fs/(2*nbins - 1)                                      # frequency axis
     return freqE, Exx, Cxx
 
@@ -307,7 +289,7 @@ Parameters
         removed.  Smaller values of this parameter lead to more smoothing, and larger values lead to less spectral 
         smoothing.
     scale : bool, float or None, default = True
-        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  The `Exx` and `Sxx` levels are absolute dB values, so they shift with the level of the audio.  **When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.**  This is required because `Exx` and `Sxx` are absolute levels (dB); with `scale=True` each chunk would be scaled to its own peak, so the values would differ from chunk to chunk.
+        Passed to `prep_audio()`. When a long recording is processed in chunks, scale the whole recording once with `prep_audio(scale=True)` and pass `scale=None` for every chunk.
 
 Returns
 =======

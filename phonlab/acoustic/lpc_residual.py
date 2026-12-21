@@ -112,9 +112,9 @@ Parameters
         residual keeps its level, which is that of the prediction error of the audio after it has been
         resampled and scaled by `prep_audio()` (see `gain`).
     scale : bool, float or None, default = True
-        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  With `normalize=True` (the default) the output level does not depend on `scale`.  With `normalize=False` the residual is proportional to the level of the audio, so to get the same residual for every chunk of a long recording scale the recording once, pass `scale=None`, and use `normalize=False`.  **When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.**  This is required because with `normalize=False` the level of the residual is proportional to the level of the audio (with `normalize=True` it does not depend on `scale`, but then it is relative to the largest peak in each chunk); with `scale=True` each chunk would be scaled to its own peak, so the values would differ from chunk to chunk.
+        Passed to `prep_audio()`.  When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.
     fix_polarity : bool, default = True
-        Passed to `prep_audio()`.  With `True` a heuristic inverts the waveform if its largest peak is negative (so that positive pressure is a positive value).  The decision is made on the audio that is passed in, so different chunks of one recording can be treated differently.  When a long recording is analyzed in chunks, set the polarity of the whole recording once (`prep_audio(..., fix_polarity=True)`) and pass `fix_polarity=False` for each chunk.
+        Passed to `prep_audio()`. When a long recording is analyzed in chunks, set the polarity of the whole recording once (`prep_audio(..., fix_polarity=True)`) and pass `fix_polarity=False` for each chunk.
 
 Returns
 =======
@@ -179,10 +179,7 @@ Raises
 
     # 5. Energy Normalization (each frame, if gain='speech')
     # The frame of the residual is scaled so that its energy is that of the frame of audio that it came from:
-    # inv *= sqrt(sum(frame**2) / sum(inv**2)), as in COVAREP.  (Before 0.2.0 the sums were over all the frames at
-    # once, which gave one number for the whole file, and the final peak normalization removed it:
-    # it did nothing.)  The sums are in float64.  A frame with no energy in the residual is left as it is.
-    if gain == 'speech':
+    # inv *= sqrt(sum(frame**2) / sum(inv**2)), as in COVAREP. 
         frame_energy = np.einsum('ij,ij->i', frames, frames, dtype=np.float64)
         inv_energy = np.einsum('ij,ij->i', inv, inv, dtype=np.float64)
         scale = np.ones(len(frames))

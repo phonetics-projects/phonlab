@@ -37,9 +37,9 @@ Parameters
         If a time value (in seconds) is given, diagnostic matplotlib plots of the spectrum and cepstrum 
         will be produced.
     scale : bool, float or None, default = True
-        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  **When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.**  This is required because the `hnr_500`, `hnr_1500` and `hnr_2500` columns change with the level of the audio; with `scale=True` each chunk would be scaled to its own peak, so the values would differ from chunk to chunk.
+        Passed to `prep_audio()`. When a long recording is processed in chunks, scale the whole recording once with `prep_audio(scale=True)` and pass `scale=None` for every chunk.
     fix_polarity : bool, default = True
-        Passed to `prep_audio()`.  With `True` a heuristic inverts the waveform if its largest peak is negative (so that positive pressure is a positive value).  The decision is made on the audio that is passed in, so different chunks of one recording can be treated differently.  When a long recording is analyzed in chunks, set the polarity of the whole recording once (`prep_audio(..., fix_polarity=True)`) and pass `fix_polarity=False` for each chunk.
+        Passed to `prep_audio()`.  When a long recording is processed in chunks, set the polarity of the whole recording once (`prep_audio(..., fix_polarity=True)`) and pass `fix_polarity=False` for each chunk.
     
 Returns
 =======

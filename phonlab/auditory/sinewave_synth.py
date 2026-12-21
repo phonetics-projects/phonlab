@@ -70,7 +70,7 @@ Parameters
         The threshold value of probability of voicing, for determining whether a frame is voiced or voiceless.  This parameter is passed to phon.VAD().
 
     scale : bool, float or None, default = True
-        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  It is used for the amplitude envelope of **x**, for `VAD()`, and for the output.  With `scale=None` the output level follows the level of **x** (see `phonlab.amplitude_envelope`) rather than being scaled to -1 dBFS.  **When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.**  This is required because the level of the output follows the level of the audio; with `scale=True` each chunk would be scaled to its own peak, so the values would differ from chunk to chunk.
+        Passed to `prep_audio()`.  When a long recording is processed in chunks, scale the whole recording once with `prep_audio(scale=True)` and pass `scale=None` for every chunk.
        
 Returns
 =======

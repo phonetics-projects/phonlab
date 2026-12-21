@@ -60,7 +60,7 @@ verbose : boolean, default = False
     True means print progress messages
 
 scale : bool, float or None, default = True
-    Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  Formant frequencies and bandwidths do not depend on the level of the audio.  Because the results do not depend on the level of the audio, `scale=None` is not needed for processing a long recording in chunks.  It analyzes the audio at the level it already has (for example, audio that was scaled once by `prep_audio()`).
+    Passed to `prep_audio()`. 
 
 Returns
 =======

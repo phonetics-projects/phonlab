@@ -142,7 +142,7 @@ target_fs : int, default None
     the desired sampling frequency of the resulting vocoded signal.  **None** keeps the rate at the value passed in **fs**.
 
 scale : bool, float or None, default = True
-    Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  By default the envelope of each band is also peak normalized, separately, so the level of the output does not depend on the level of the input.  With `scale=None` nothing is rescaled: the output is proportional to the level of the input, and the relative levels of the bands are kept.  **When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.**  This is required because the level of the output follows the level of the audio; with `scale=True` each chunk would be scaled to its own peak, so the values would differ from chunk to chunk.
+    Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  By default the envelope of each band is also peak normalized, separately, so the level of the output does not depend on the level of the input.  With `scale=None` nothing is rescaled: the output is proportional to the level of the input, and the relative levels of the bands are kept.  When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` if desired, and then pass `scale=None` for every chunk.
         
 Returns
 =======

@@ -2,7 +2,7 @@ import numpy as np
 import librosa
 from ..utils.prep_audio_ import prep_audio
 
-def burst (x, fs, start, end, scale=True):
+def burst (x, fs, start, end):
     """Find a stop burst in a short interval of audio
     
 This function takes an array of waveform samples and returns the location in time of the most prominent stop release burst in a segment of audio indicated by the `start` and `end` parameters.  Generally, `start` and `end` are taken from a TextGrid and define a short (50ms to 150ms) segment that has been labeled as containing a consonant of interest (a stop, fricative or nasal for example). In addition to the time of the strongest burst in the time-span, a burst strength score is also returned.
@@ -26,10 +26,6 @@ start :   float
 
 end :   float
       the time in seconds at the end of the waveform chunk in x
-
-scale : bool, float or None, default = True
-    Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  The burst score does not depend on the level of the audio.  Because the results do not depend on the level of the audio, `scale=None` is not needed for processing a long recording in chunks.  It analyzes the audio at the level it already has (for example, audio that was scaled once by `prep_audio()`).
-
 
 
 Returns
@@ -67,8 +63,7 @@ In this example we open a sound file with `phon.loadsig()`, prepare it for the b
    Marking the burst found by `phon.burst()`
 
 """
-    y,fs = prep_audio(x, fs, target_fs=16000, scale=scale,
-                      preemph=0.0, verbose=False)  # resample to 16kHz
+    y,fs = prep_audio(x, fs, target_fs=16000, scale=False)  # resample to 16kHz
     
     n_fft = 1024
     w_cands = np.zeros((3,2))  # [,0] are scores, and [,1] are times
