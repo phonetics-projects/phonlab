@@ -5,7 +5,6 @@ from scipy.signal import windows, lfilter
 
 from ..utils.prep_audio_ import prep_audio
 from numba import njit
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, step_samples
 
 @njit(cache=True)
@@ -57,7 +56,6 @@ def _window_sum(w, hop):
     return np.pad(np.asarray(w, dtype=np.float64), (0, n - len(w))).reshape(-1, hop).sum(axis=0).max()
 
 
-@renamed_kwargs(s='step', l='length')
 @positive_step
 def lpcresidual(y, fs, target_fs=16000, order = 18, length=0.04, step=0.005, window='cosine',
                 gain='speech', normalize=True, scale=True, fix_polarity=True):

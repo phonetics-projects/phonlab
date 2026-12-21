@@ -5,7 +5,6 @@ from numba import jit, prange
 from ..utils.prep_audio_ import prep_audio
 from ..acoustic.gci import gci
 from ..acoustic.choose_order_ import choose_order
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, step_samples
 
 # This set of functions was written interactively with the AI model Claude, translating
@@ -626,7 +625,6 @@ def tvlp_warmup_numba(verbose=True):
     _ = _process_frames_l1_parallel(frames[:2], weights[:2], 10, 3, max_iter=1)
     
 
-@renamed_kwargs(frame_duration_sec='length', pre='preemph')
 @positive_step
 def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3, 
                   norm='l2', qcp=True, step=0.01, nformants=4, f0median=200, preemph=0.95,

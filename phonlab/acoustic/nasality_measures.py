@@ -1,6 +1,5 @@
 import numpy as np
 from ..utils.validate import positive_step, step_samples
-from ..utils.deprecation import renamed_kwargs
 from scipy.signal import find_peaks,windows
 import pandas as pd
 
@@ -93,7 +92,6 @@ with h1 and a1 marked.  Only this one frame is analyzed, and its spectra are com
     ax3.axvline(analysis_band[1],color='gray', linestyle="dashed")
 
 
-@renamed_kwargs(preemphasis='preemph')
 @positive_step
 def nasality(x,fs, order=-1, analysis_band=(100,1200),
              preemph = 0.96, length=0.03, step=0.005, lift=0.002, slice_time=-1, verbose=False,

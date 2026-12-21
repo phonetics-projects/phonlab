@@ -8,7 +8,6 @@ from pandas import DataFrame
 from scipy import signal
 
 from ..utils.prep_audio_ import prep_audio
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, step_samples
 
 # constants
@@ -485,7 +484,6 @@ def ifc_warmup_numba(verbose=True):
         print(" done")
 
 
-@renamed_kwargs(preemphasis='preemph')
 @positive_step
 def IFC_formants(x, fs, preemph = 0.94, speaker = 0, 
                  parallel = True, verbose=False, frame_length=None, step=None, scale=True):

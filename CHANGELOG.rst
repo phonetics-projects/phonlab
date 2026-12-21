@@ -29,8 +29,21 @@ documentation stays on Read the Docs, e.g. https://phonlab.readthedocs.io/en/v0.
 The docs for the newest release are at https://phonlab.readthedocs.io/en/stable/ .
 
 
-Unreleased
-----------
+0.3.0 (2026-12-20)
+------------------
+
+Breaking changes
+~~~~~~~~~~~~~~~~
+
+* **The old names of renamed parameters no longer work.**  ``s``, ``l``, ``w``, ``hop_dur``, ``step_sec``,
+  ``step_size``, ``frame_duration_sec``, ``pre`` and ``preemphasis`` were accepted by keyword with a
+  ``DeprecationWarning``.  Use ``step``, ``length`` and ``preemph``.  ``Audspec.step_size`` is also removed:
+  use ``Audspec.step``.
+* **``amplitude_envelope()`` keeps the sampling rate of its input by default** (``target_fs=None``); it was
+  22050 Hz.  Pass ``target_fs=22050`` for the old output.
+* **``DPPT_formants()`` and ``h2h1()`` no longer take some of the arguments added during this development
+  cycle** (``scale`` and ``fix_polarity`` for ``DPPT_formants()``, ``scale`` for ``h2h1()``).  ``burst()`` does
+  not rescale the audio it is given.
 
 Added
 ~~~~~
@@ -124,7 +137,7 @@ Deprecated
   analysis frame is always called** ``length``, **both in seconds.**  The functions had
   used ``s``, ``step_sec``, ``step_size`` and ``hop_dur`` for the step, and ``l``, ``w``
   and ``frame_duration_sec`` for the length.  The old names still work by keyword, but
-  give a ``DeprecationWarning``, and will be removed in a later release.  Positional
+  give a ``DeprecationWarning``, and were removed in 0.3.0.  Positional
   calls are not affected, because the order of the parameters did not change.  The
   results are the same.
 

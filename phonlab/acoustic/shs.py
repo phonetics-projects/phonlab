@@ -5,7 +5,6 @@ from librosa import util
 from scipy.interpolate import interp1d
 from numpy.fft import rfft, rfftfreq
 from pandas import DataFrame
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, step_samples
 
 def _maxarg(x,axis = -1):
@@ -18,7 +17,6 @@ def _maxarg(x,axis = -1):
         
     return idx,val
 
-@renamed_kwargs(s='step', l='length')
 @positive_step
 def get_f0_shs(x,fs, f0_range=[50,400], length=0.06, step=0.005, shr_threshold = 0.3, target_time=None, scale=True):
     ''' A pitch determination function implementing the subharmonic summation (SHS) algorithm proposed by Dik Hermes (1988), with a method of finding the relative amplitude of a subharmonic pitch (if there is evidence of a subharmonic) as suggested by Xuejing Sun (2002). The method is good at tracking pitch changes when the voice goes into creak, and is relatively insensitive to the setting of the f0_range parameter.  If you find that there is pitch halving, try increasing the shr_threshold, and if you find pitch doubling try decreasing shr_threshold and/or the top end of the f0_range.

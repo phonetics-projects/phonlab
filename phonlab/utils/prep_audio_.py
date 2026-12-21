@@ -3,7 +3,6 @@ import warnings
 
 import numpy as np
 from scipy.signal import resample_poly
-from .deprecation import renamed_kwargs
 
 # peak amplitude (as a fraction of full scale, 1.0) that scale=True normalizes to: -1 dBFS
 DEFAULT_PEAK = 0.89125
@@ -63,7 +62,6 @@ def _voiced_peak(x, fs):
 
 
 
-@renamed_kwargs(pre='preemph')
 def prep_audio(x, fs, target_fs=32000, preemph = 0, scale = True, 
                add_tiny_noise = True, outtype = "float", pad_to = 0.0,
                fix_polarity = False, verbose = False, peak = 'absolute'):

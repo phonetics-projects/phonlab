@@ -5,7 +5,6 @@ from pandas import DataFrame
 import numpy as np
 from numba import jit
 from ..utils.prep_audio_ import prep_audio
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, step_samples
 
 def formantPeakPick(spec,n=6):  # maybe replace with scipy.pickpeaks ??
@@ -23,9 +22,8 @@ def formantPeakPick(spec,n=6):  # maybe replace with scipy.pickpeaks ??
     return peakIndex
 
     
-@renamed_kwargs(s='step', l='length', pre='preemph', preemphasis='preemph')
 @positive_step
-def DPPT_formants(x,fs, preemph=0, length=0.03, step=0.01, deltaF=1100, n=6, scale=True, fix_polarity=True):
+def DPPT_formants(x,fs, preemph=0, length=0.03, step=0.01, deltaF=1100, n=6):
     '''Bozkurt et al.'s (2004) Differential-Phase Peak Tracking (DPPT) method of vowel formant 
     tracking is implemented in this function. The implementation here is a translation and 
     interpretation of the matlab routine `formant_CGDZP()` written by Bozkurt and Drugman and 

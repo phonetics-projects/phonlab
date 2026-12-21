@@ -5,7 +5,6 @@ from scipy.fft import rfft
 import scipy.stats as stats
 from ..utils.prep_audio_ import prep_audio
 import warnings
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, step_samples
 
 class Audspec(object):
@@ -358,15 +357,6 @@ R. D. Patterson (1976) Auditory filter shapes derived with noise stimuli. `J. Ac
             **{'custom_vars': list(kwargs.keys())}
         )
     
-    @property
-    def step_size(self):
-        """Deprecated alias of `step`."""
-        warnings.warn("Audspec.step_size has been renamed Audspec.step. The name 'step_size' still works "
-                      "for now, but is deprecated and will be removed in a future release.",
-                      DeprecationWarning, stacklevel=2)
-        return self.step
-
-    @renamed_kwargs(step_size='step')
     @positive_step
     def __init__(self, fs=16000, step=0.03):
         float_t=np.float32

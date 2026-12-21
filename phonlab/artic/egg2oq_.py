@@ -2,10 +2,8 @@ import scipy.signal
 import numpy as np
 import librosa
 import pandas as pd
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, step_samples
 
-@renamed_kwargs(hop_dur='step')
 @positive_step
 def egg_to_oq(x, fs, step = 0.005, f0_range = [60,400],
            hp_cut = 70, hp_order = 8, threshold=0.43, norm_window=0.7, center=True,

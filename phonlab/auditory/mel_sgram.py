@@ -2,7 +2,6 @@
 from librosa.util import frame
 import scipy.signal as signal
 import numpy as np
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, step_samples
 
 def mel_to_Hz(m):
@@ -119,7 +118,6 @@ Raises
 
     return(mel_weights_matrix.T)
 
-@renamed_kwargs(step_sec='step')
 @positive_step
 def compute_mel_sgram(x,fs, step = 0.01):
     """Compute a Mel frequency spectrogram of the signal in **x**.  This function is adapted from the code example given in the documentation for the `tensorflow` function `mfccs_from_log_mel_spectrograms()`.

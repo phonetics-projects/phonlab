@@ -2,7 +2,6 @@ import numpy as np
 from scipy.signal import find_peaks
 from collections import namedtuple
 from .multitaper_ import compute_mt_sgram, tandem_spectrum
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step
 
 def dB(x, out=None):
@@ -125,7 +124,6 @@ def _measure(spec, freq, fspace):
     )
 
 
-@renamed_kwargs(w='length')
 def fricative(x,fs,t,length=0.02,NW=4,order=12):
     """
     Measure fricative acoustic values, from a window (20 ms by default) centered on time `t`.
@@ -244,7 +242,6 @@ The figure here shows major peaks and COG in several different fricatives.
     return _measure(spec, freq, fspace)
 
 
-@renamed_kwargs(w='length')
 @positive_step
 def tandem_fric(x,fs,t,length=0.02,NW=4,total=0.04,step=0.002):
     """

@@ -3,10 +3,8 @@ from scipy.signal import windows
 import numpy as np
 import warnings
 from ..utils.prep_audio_ import prep_audio
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, check_step, step_samples
 
-@renamed_kwargs(w='length', s='step')
 @positive_step
 def compute_sgram(x,fs,length,step=0.001,order=13):
     """Compute a spectrogram from input waveform array of samples.
@@ -129,7 +127,6 @@ def typed_sgram(x, fs, type, length, step=None, verbose=False, prep_scale=True, 
     raise ValueError(f"Unknown sgram type {type!r}. Choose one of {SGRAM_TYPES}.")
 
 
-@renamed_kwargs(w='length', l='length', s='step', step_sec='step', step_size='step')
 def sgram(x,fs, start=0, end=-1, tf=8000, band='wb', preemph = 0.94, font_size = 14,
     min_prop = None, save_name='', slice_time=-1, cmap='Greys', resize=True, ax=None,
     type='fft', verbose=False, scale=True, **kwargs):

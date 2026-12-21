@@ -44,19 +44,18 @@ CALLS = {
     "mfcc": lambda s: phon.mfcc(X, FS, step=s),
     "sgram": lambda s: phon.sgram(X, FS, step=s),
     "sgram_mel": lambda s: phon.sgram(X, FS, type="mel", step=s),
-    "sgram_old_name": lambda s: phon.sgram(X, FS, s=s),
 }
 
 
 @pytest.mark.parametrize("bad", [0, -0.005, float("nan"), "0.005", None])
-@pytest.mark.parametrize("name", [n for n in CALLS if n not in ("sgram", "sgram_mel", "sgram_old_name")])
+@pytest.mark.parametrize("name", [n for n in CALLS if n not in ("sgram", "sgram_mel")])
 def test_bad_step_is_an_error(name, bad):
     with pytest.raises(ValueError, match="positive number of seconds"):
         CALLS[name](bad)
 
 
 @pytest.mark.parametrize("bad", [0, -0.005, float("nan")])
-@pytest.mark.parametrize("name", ["sgram", "sgram_mel", "sgram_old_name"])
+@pytest.mark.parametrize("name", ["sgram", "sgram_mel"])
 def test_bad_step_is_an_error_in_sgram(name, bad):
     with pytest.raises(ValueError, match="positive number of seconds"):
         CALLS[name](bad)

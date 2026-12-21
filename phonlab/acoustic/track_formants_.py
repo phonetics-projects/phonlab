@@ -7,7 +7,6 @@ import functools
 from numba import njit, prange
 from pandas import DataFrame
 from ..utils.prep_audio_ import prep_audio
-from ..utils.deprecation import renamed_kwargs
 from ..acoustic.choose_order_ import choose_order
 
 # constants and global variables
@@ -1204,7 +1203,6 @@ def IFC_tracking(x, fs, preemph = 0.94, f0_range = [63,400], speaker=0, verbose 
 
     return df
 
-@renamed_kwargs(preemphasis='preemph')
 def track_formants(x,fs, method='lpc', preemph = 1.0, 
                    f0_range = [63,400], speaker = 0, 
                    order= -1, verbose = False, scale = True):

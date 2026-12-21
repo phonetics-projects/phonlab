@@ -1,11 +1,9 @@
 import numpy as np
 from scipy.signal import windows
 from numpy.lib.stride_tricks import sliding_window_view
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, step_samples
 
 
-@renamed_kwargs(w='length', s='step')
 @positive_step
 def compute_mt_sgram(x, fs, length=0.02, step=0.001, NW=4, order=12, low_bias=True, scale='psd'):
     """Compute a multitaper spectrogram from an input waveform array of samples.

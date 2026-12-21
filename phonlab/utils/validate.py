@@ -37,8 +37,7 @@ def positive_step(func):
     """Decorator that checks the `step` argument of `func`, if the caller supplies one.
 
     ``@positive_step`` raises a `ValueError` if ``step`` is zero, negative, NaN or not a number.  The
-    default value of ``step`` in the signature is not checked, only a value passed by the caller.  Put it
-    *below* ``@renamed_kwargs`` so that a deprecated name such as ``s=0`` is checked too.
+    default value of ``step`` in the signature is not checked, only a value passed by the caller.
     """
     sig = inspect.signature(func)
     name = func.__qualname__.replace('.__init__', '')

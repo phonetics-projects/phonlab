@@ -8,7 +8,6 @@ from numba import jit
 # prep_audio, choose_order
 from ..utils.prep_audio_ import prep_audio
 from ..acoustic.choose_order_ import choose_order
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, step_samples
 
 @jit(nopython=True, cache=True)
@@ -30,7 +29,6 @@ def weighted_cor(x,weight,npoles):
             c1[j] += x[n] * x[n-j] * weight[n]
     return c1[1:npoles+1]
     
-@renamed_kwargs(s='step', l='length', preemphasis='preemph')
 @positive_step
 def RLPC_formants(x, fs, tf = 6000, preemph = 0.94,order = -1, base = "BIC", step = 0.01, 
                  length = 0.03, numiter=1, verbose=False, scale=True, fix_polarity=True):

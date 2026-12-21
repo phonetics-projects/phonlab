@@ -7,10 +7,8 @@ from scipy import linalg
 
 from ..utils.prep_audio_ import prep_audio
 from ..acoustic.lpc_residual import lpcresidual
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, step_samples
 
-@renamed_kwargs(s='step', l='length')
 @positive_step
 def get_rms(y, fs, step=0.005, length=0.04, scale=False):
     """Measure the time-varying root mean square (RMS) amplitude of the signal in **y**.
@@ -55,7 +53,6 @@ def get_rms(y, fs, step=0.005, length=0.04, scale=False):
     return DataFrame({'sec': sec, 'rms':rms})
 
 
-@renamed_kwargs(s='step')
 @positive_step
 def get_f0(y, fs, f0_range = [63,400], step= 0.005, scale = True):
     """Track the fundamental frequency of voicing (f0), using autocorrelation
@@ -196,7 +193,6 @@ def _median_f0(f0,SRHval):
     return int(np.median(below)) if len(below) else 0
 
 
-@renamed_kwargs(s='step', l='length')
 @positive_step
 def get_f0_srh(y, fs, f0_range = [60,400], isResidual = False, length = 0.06, step=0.005, vthresh=0.07, scale=True, fix_polarity=True):
     """Track the fundamental frequency of voicing (f0), using a frequency domain method.
@@ -402,7 +398,6 @@ def f0_from_harmonics(f_p,i,h,nh):
     mean_f0 = np.average(f0,weights=np.arange(len(f0))+1)
     return C,mean_f0 
     
-@renamed_kwargs(s='step', l='length')
 @positive_step
 def get_f0_acd(y, fs,  f0_range=[60,400], length=0.05, step=0.005, prom=5, min_height = 0.6, test_time=-1, scale=True):
     """Track the fundamental frequency of voicing, using a frequency domain method.

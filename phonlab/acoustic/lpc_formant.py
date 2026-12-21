@@ -5,7 +5,6 @@ from pandas import DataFrame
 
 from ..utils.prep_audio_ import prep_audio
 from ..acoustic.choose_order_ import choose_order
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, step_samples
 
 # constants
@@ -23,7 +22,6 @@ def _analysis_window(frame_length, fs, length):
 
 
 
-@renamed_kwargs(s='step', l='length', preemphasis='preemph')
 @positive_step
 def LPC_formants(x, fs, preemph = 0.94, order = -1, 
                  max_bw = 800, step = 0.01, length = 0.03, verbose=False, scale=True):

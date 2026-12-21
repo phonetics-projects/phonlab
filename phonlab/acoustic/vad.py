@@ -2,7 +2,6 @@ import numpy as np
 
 from .amp_env import amplitude_envelope
 from .cepstral import CPP
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step
 
 # Low frequency band (Hz) whose amplitude envelope is a predictor of voicing, and the logistic
@@ -40,7 +39,6 @@ def vad_features(y, fs, f0_range=[63, 400], step=0.005, scale=True):
     return df
 
 
-@renamed_kwargs(s='step')
 @positive_step
 def VAD(y, fs, f0_range=[63, 400], step=0.005, threshold=0.8, scale=True):
     """Voice activity detection: the probability that each frame of audio is voiced.

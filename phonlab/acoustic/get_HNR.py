@@ -4,10 +4,8 @@ import numpy as np
 from librosa import util
 from numpy.fft import rfft, irfft
 from pandas import DataFrame
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, step_samples
 
-@renamed_kwargs(s='step', l='length')
 @positive_step
 def HNR(x,fs, f0_range = [64,400], length= 0.06, step=0.005, target_time = None, scale = True, fix_polarity = True):
     '''Compute the Harmonics-to-Noise Ratio using the Cepstrum-Based method given by de Krom (1993).

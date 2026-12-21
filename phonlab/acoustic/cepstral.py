@@ -6,10 +6,8 @@ from scipy import fft
 from pandas import DataFrame
 from scipy.signal import windows
 from scipy.ndimage import gaussian_filter1d
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, step_samples
 
-@renamed_kwargs(s='step', l='length')
 @positive_step
 def compute_cepstrogram(x,fs, dBscale=True, length= 0.04, step=0.005):
     '''Compute a `cepstrogram` of an audio signal.  Cepstral analysis was introduced by Bogert et al. (1963).  
@@ -74,7 +72,6 @@ References
 
     return(quef, ts, Ceps)
 
-@renamed_kwargs(s='step', l='length')
 @positive_step
 def CPP(x,fs, target_fs = 16000, smooth=2, norm=True, dBscale=True, f0_range = [60,400], length= 0.04, step=0.005, scale=True):
     '''Measure Cepstral Peak Prominence - an acoustic measure that has been shown to be highly correlated with 
@@ -264,7 +261,6 @@ axis, the smoothed spectra and the cepstra (freqE, Exx, Cxx), as documented for 
     return freqE, Exx, Cxx
 
 
-@renamed_kwargs(s='step', l='length', preemphasis='preemph')
 @positive_step
 def cepstral_smooth(x, fs, tf=5000, step=0.005, length=0.04, preemph=0.0, lift=0.003, scale=True):
     '''Smooth spectra by cepstral 'liftering' to remove the periodic source, leaving only the overall spectral envelope shape. 
