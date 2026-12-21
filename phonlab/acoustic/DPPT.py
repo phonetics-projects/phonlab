@@ -25,7 +25,7 @@ def formantPeakPick(spec,n=6):  # maybe replace with scipy.pickpeaks ??
     
 @renamed_kwargs(s='step', l='length', pre='preemph', preemphasis='preemph')
 @positive_step
-def DPPT_formants(x,fs, preemph=0, length=0.03, step=0.01, deltaF=1100, n=6):
+def DPPT_formants(x,fs, preemph=0, length=0.03, step=0.01, deltaF=1100, n=6, scale=True, fix_polarity=True):
     '''Bozkurt et al.'s (2004) Differential-Phase Peak Tracking (DPPT) method of vowel formant 
     tracking is implemented in this function. The implementation here is a translation and 
     interpretation of the matlab routine `formant_CGDZP()` written by Bozkurt and Drugman and 
@@ -67,7 +67,7 @@ def DPPT_formants(x,fs, preemph=0, length=0.03, step=0.01, deltaF=1100, n=6):
 
     n : int, default = 6
         The required width of a peak, in terms of the number of steps in the spectrum.  The default as in Bozkurt et al. is about 80 Hz wide.
-
+ 
 
     Returns
     -------
@@ -131,8 +131,7 @@ def DPPT_formants(x,fs, preemph=0, length=0.03, step=0.01, deltaF=1100, n=6):
 
 
     '''
-    x,fs = prep_audio(x, fs, target_fs=16000, 
-                      preemph=preemph, fix_polarity=True) 
+    x,fs = prep_audio(x, fs, target_fs=16000, preemph=preemph) 
 
     numFormants = 5
     fsLR = 2048

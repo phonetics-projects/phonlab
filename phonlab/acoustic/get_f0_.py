@@ -26,7 +26,8 @@ def get_rms(y, fs, step=0.005, length=0.04, scale=False):
         length : float, default = 0.04
             Length (in seconds) of the analysis windows. The default is 40 milliseconds.
         scale : boolean, default = False
-            optionally scale the rms amplitude to maximum peak.
+            optionally scale the rms amplitude to maximum peak. When a long audio file is processed
+            chunks keep `scale=False`.
 
     Returns
     =======
@@ -56,7 +57,7 @@ def get_rms(y, fs, step=0.005, length=0.04, scale=False):
 
 @renamed_kwargs(s='step')
 @positive_step
-def get_f0(y, fs, f0_range = [63,400], step= 0.005):
+def get_f0(y, fs, f0_range = [63,400], step= 0.005, scale = True):
     """Track the fundamental frequency of voicing (f0), using autocorrelation
 
     This function implements the autocorrelation method described in Boersma (1993), where 
@@ -79,6 +80,8 @@ def get_f0(y, fs, f0_range = [63,400], step= 0.005):
             The lowest and highest values to consider in pitch tracking.
         step : float, default = 0.005
             "Hop" interval between successive analysis windows. The default is 5 milliseconds
+        scale : bool, float or None, default = True
+            Passed to `prep_audio()`. When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.
 
     Returns
     =======
@@ -108,7 +111,7 @@ def get_f0(y, fs, f0_range = [63,400], step= 0.005):
 
     """
     x, fs = prep_audio(y, fs, target_fs = None, 
-                       preemph = 0.0, scale = True, 
+                       preemph = 0.0, scale = scale, 
                        verbose=False)  
     
     # ---- setup constants and global variables -----
@@ -195,7 +198,7 @@ def _median_f0(f0,SRHval):
 
 @renamed_kwargs(s='step', l='length')
 @positive_step
-def get_f0_srh(y, fs, f0_range = [60,400], isResidual = False, length = 0.06, step=0.005, vthresh=0.07):
+def get_f0_srh(y, fs, f0_range = [60,400], isResidual = False, length = 0.06, step=0.005, vthresh=0.07, scale=True, fix_polarity=True):
     """Track the fundamental frequency of voicing (f0), using a frequency domain method.
 
 This function is an implementation of Drugman and Alwan's (2011) "Summation of 
@@ -221,6 +224,10 @@ Parameters
         Length of analysis windows in seconds. The default is 60 milliseconds.
     step : float, default = 0.005
         "Hop" interval between successive analysis windows. The default is 5 milliseconds
+    scale : bool, float or None, default = True
+        Passed to `prep_audio()`. When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.
+    fix_polarity : bool, default = True
+        Passed to `prep_audio()` (through `lpcresidual()`; the harmonic summation uses magnitude spectra, so the polarity does not change `f0`).  With `True` a heuristic inverts the waveform if its largest peak is negative (so that positive pressure is a positive value).  The decision is made on the audio that is passed in, so different chunks of one recording can be treated differently.  When a long recording is analyzed in chunks, set the polarity of the whole recording once (`prep_audio(..., fix_polarity=True)`) and pass `fix_polarity=False` for each chunk.
 
 Returns
 =======
@@ -242,7 +249,7 @@ T. Drugman, A. Alwan (2011) Joint robust voicing detection and pitch estimation 
 
     """
     x,fs = prep_audio(y, fs, target_fs=16000, 
-                      preemph = 0, verbose=False) 
+                      preemph = 0, scale = scale, verbose=False) 
 
     frame_length = int(fs * length)  # frame size in samples
     half_frame = frame_length//2
@@ -257,7 +264,7 @@ T. Drugman, A. Alwan (2011) Joint robust voicing detection and pitch estimation 
     if isResidual:
         resid = x
     else:
-        resid,fs = lpcresidual(x,fs,gain='speech')  # get the lpc residual signal
+        resid,fs = lpcresidual(x,fs,gain='speech',scale=scale,fix_polarity=fix_polarity)  # get the lpc residual signal
 
     w = windows.hamming(frame_length)
     frames = util.frame(resid,frame_length=frame_length, hop_length=hop,axis=0)    
@@ -284,7 +291,7 @@ T. Drugman, A. Alwan (2011) Joint robust voicing detection and pitch estimation 
 
 
 @positive_step
-def get_f0_ac(y, fs, f0_range = [60,400], length=0.05, step=0.005):
+def get_f0_ac(y, fs, f0_range = [60,400], length=0.05, step=0.005, scale=True):
     """Track the fundamental frequency of voicing (f0), using autocorrelation.
 
     This function implements a simple autocorrelation method of pitch tracking with no filtering prior to calculating the autocorrelation. Probability of voicing is given from a logistic regression formula using `rms` and `c` trained to predict the voicing state as determined by EGG data using the function `phonlab.egg_to_oq()` over the 10 speakers in the ASC corpus of Mandarin speech. The prediction of the EGG voicing decision was about 88% correct.
@@ -301,6 +308,8 @@ def get_f0_ac(y, fs, f0_range = [60,400], length=0.05, step=0.005):
             Length of the pitch analysis window in seconds. The default is 50 milliseconds.  
         step : float, default = 0.005
             "Hop" interval between successive analysis windows. The default is 5 milliseconds  
+        scale : bool, float or None, default = True
+            Passed to `prep_audio()`.   When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.
             
     Returns
     =======
@@ -316,7 +325,7 @@ def get_f0_ac(y, fs, f0_range = [60,400], length=0.05, step=0.005):
         * c - value of the peak autocorrelation found in the frame
     """
     x, fs = prep_audio(y, fs, target_fs = 32000, 
-                       preemph = 0, verbose=False)  
+                       preemph = 0, scale = scale, verbose=False)  
 
     short = fs//f0_range[1]  # period of highest allowable frequency - shortest lag
     long = fs//f0_range[0]  # period of lowest allowable frequency - longest lag
@@ -395,7 +404,7 @@ def f0_from_harmonics(f_p,i,h,nh):
     
 @renamed_kwargs(s='step', l='length')
 @positive_step
-def get_f0_acd(y, fs,  f0_range=[60,400], length=0.05, step=0.005, prom=5, min_height = 0.6, test_time=-1):
+def get_f0_acd(y, fs,  f0_range=[60,400], length=0.05, step=0.005, prom=5, min_height = 0.6, test_time=-1, scale=True):
     """Track the fundamental frequency of voicing, using a frequency domain method.
 
 This function implements the 'approximate common denominator' algorithm proposed by Allik, Mihkla and Ross (1984), which was an improvement on the method proposed by Duifhuis, Willems and Sluyter (1982).  The algorithm finds candidate harmonic peaks in the spectrum, and chooses a value of f0 that best predicts the harmonic pattern.  One feature of this method is that it reports a voice quality measure (the difference in the amplitudes of harmonic 1 and harmonic 2).
@@ -419,6 +428,8 @@ Parameters
         In deciding whether a peak in the spectrum is a possible harmonic, this prominence value is passed to scipy.signal.find_peaks().  A larger value means that the spectral peak must be more prominent to be considered as a possible harmonic peak, and thus the algorithm is less likely to report pitch values when the parameter is given a high value.  In general, 20 is a high value, and 3 is low.
     min_height: numeric, default = 0.6
         As a proportion of the range between the lowest amplitude in the spectrum and the highest, only peaks above `min_height` will be considered to be harmonics. The value that is passed to find_peaks() is: `amplitude_min + min_height*(amplitude_range)`. 
+    scale : bool, float or None, default = True
+        Passed to `prep_audio()`. When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.
 
 Returns
 =======
@@ -480,7 +491,7 @@ Example
     down_fs = nh*400  # down sample frequency
     
     x, fs = prep_audio(y, fs, target_fs = down_fs, 
-                       scale = True, preemph=0,verbose=False)
+                       scale = scale, preemph=0,verbose=False)
     
     N = 1024    # FFT size
 

@@ -26,7 +26,7 @@ def _analysis_window(frame_length, fs, length):
 @renamed_kwargs(s='step', l='length', preemphasis='preemph')
 @positive_step
 def LPC_formants(x, fs, preemph = 0.94, order = -1, 
-                 max_bw = 800, step = 0.01, length = 0.03, verbose=False):
+                 max_bw = 800, step = 0.01, length = 0.03, verbose=False, scale=True):
     """Computes vowel formant values in audio of speech using linear predictive coding (LPC).
 
 The function uses the Librosa implementation of Burg's (1975) method for linear predictive coding and then polynomial root solving of the LPC coefficients to find the vowel formant frequencies (the resonant frequencies of the vocal tract) and their bandwidths in overlapping frames (by default 30 ms long, at 10 ms intervals).
@@ -58,6 +58,9 @@ length : float, default = 0.03
 
 verbose : boolean, default = False
     True means print progress messages
+
+scale : bool, float or None, default = True
+    Passed to `prep_audio()`. 
 
 Returns
 =======
@@ -123,7 +126,7 @@ Track formants in a file with LPC analysis, which by default will try to pick th
 
     x, fs = prep_audio(x, fs, target_fs = SR,  # downsample
                        preemph = preemph,  # no preemphasis
-                       scale = True, verbose = verbose) 
+                       scale = scale, verbose = verbose) 
     
     frame_length = int(fs*length)  # samples in a frame
     hop = step_samples(step, fs)          # number of samples between frames

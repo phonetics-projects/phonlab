@@ -42,7 +42,7 @@ def get_mbs(x,fs, f0median, width = 1.4):
 
 # GCI function
 
-def gci(x,fs,f0median=170, target_fs = 16000, order=None, cthresh=0.0, gain='speech'):
+def gci(x,fs,f0median=170, target_fs = 16000, order=None, cthresh=0.0, gain='speech', scale=True, fix_polarity=True, normalize=True, ratioGCI=None):
     '''Identify glottal closure instants (GCI).  This function is based on the `sedreams` function (the "SEDREAMS" algorithm of Drugman & Dutoit, 2009) 
 that was published as a Matlab function in the COVAREP repository (Degottex et al., 2014).  (It was called `gci_sedreams()` before version 0.2.0.)   The function also returns f0 and vocal jitter 
 based on the derived GCI estimates.  Two parameters are given here which were not a part of the original 
@@ -83,12 +83,20 @@ Parameters
     order : int, default = None
         By default the order used in LPC analysis (to calculate the LPC residual signal) is based on the values of target_fs and F0median.  Drugman & Dutoit (2009) used order=18.
     cthresh: float, default = 0.1
-        A peak in the LPC residual must be greater than this threshold value to be considered a glottal closure instant.  The residual is amplitude normalized to the range [0,1], so 0.1 is 10% of the amplitude range.
+        A peak in the LPC residual must be greater than this threshold value to be considered a glottal closure instant.  With the default `normalize=True` the residual is amplitude normalized to the range [0,1], so 0.1 is 10% of the amplitude range.  With `normalize=False` the threshold is in the units of the audio after it has been scaled by `prep_audio()` (see `normalize`).
     gain: string {'speech', None}, default = 'speech'
         How the level of each frame of the LPC residual is set (see the `gain` parameter of `lpcresidual()`).
         The default, 'speech', is as in the COVAREP function: the level of the residual follows the level of the
         speech, so the heights of the residual peaks (and so `soe` and `shimmer`) are comparable across frames.
         With `None` the residual is the plain prediction error, as it was before version 0.2.0.
+    scale : bool, float or None, default = True
+        Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  (It is passed to `lpcresidual()` as well.)  **When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.**  This is required because with `normalize=False` `soe` (and `cthresh`) are in the units of the scaled audio; with `scale=True` each chunk would be scaled to its own peak, so the values would differ from chunk to chunk.
+    fix_polarity : bool, default = True
+        Passed to `prep_audio()` (through `lpcresidual()`; `gci()` itself does not change the polarity of the audio that it uses for the mean based signal).  With `True` a heuristic inverts the waveform if its largest peak is negative (so that positive pressure is a positive value).  The decision is made on the audio that is passed in, so different chunks of one recording can be treated differently.  When a long recording is analyzed in chunks, set the polarity of the whole recording once (`prep_audio(..., fix_polarity=True)`) and pass `fix_polarity=False` for each chunk.
+    normalize : bool, default = True
+        Passed to `lpcresidual()`.  With `True` the LPC residual is divided by its largest absolute value, so that the heights of its peaks (`soe`), and the `cthresh` threshold, are relative to the loudest peak in **x**.  That peak depends on which part of a recording is passed in.  With `False` the residual keeps its level, which is proportional to the level of the audio (with `gain='speech'` it is matched to the level of the speech in each frame), so `soe` is in the units of the audio after scaling, and `cthresh` is in those units too.  (With audio peak-normalized to -1 dBFS the residual peaks are about 1.1 to 1.7 times larger than the audio peak, depending on the recording.)  When a long recording is analyzed in chunks, scale and set the polarity of the whole recording once with `prep_audio()`, then use `scale=None`, `fix_polarity=False` and `normalize=False` for each chunk: the instants and `soe` are then the same as for the whole recording.  The estimate of where the instants fall in each cycle of the mean based signal uses the residual peaks that are above 30% of the largest peak, whatever the level, so it does not depend on `normalize`.  `shimmer` is a ratio of `soe` values, so it is the same either way.
+    ratioGCI : float between 0 and 1, default = None
+        Where each glottal closure instant is expected to fall within its cycle of the mean based signal, as a proportion of the way from a valley of the signal to the next peak.  The search for the instant in each cycle is a window of 0.3 of a cycle on either side of this position.  By default (`None`) the position is estimated from the audio in **x**, as the median position of the larger peaks of the LPC residual (those above 30% of the largest), or 0.5 if there are none.  The estimate that was used is given in `df.attrs['ratioGCI']` (a float).  When a long recording is analyzed in chunks, the estimate for each chunk is slightly different, and for chunks shorter than about 30 s this moves some of the instants by a few samples.  To get the same instants as for the whole recording, estimate it once (with `gci()` of the whole recording, or of a representative stretch of it, and then `df.attrs['ratioGCI']`) and pass that value for every chunk.
 
 Returns
 =======
@@ -156,7 +164,7 @@ The figure here shows the derived waves used in finding GCIs.  In the top trace,
     
     y,fs = prep_audio(x,fs,target_fs,preemph=0,
                       fix_polarity=False,
-                      scale=True, verbose=False)
+                      scale=scale, verbose=False)
 
     # ========================
     # 1. get the mean based signal and find peaks and valleys in it
@@ -183,25 +191,30 @@ The figure here shows the derived waves used in finding GCIs.  In the top trace,
         else: order = low_order-6
             
 
-    resid,fs = lpcresidual(y,fs,target_fs, order = order, gain=gain)
+    resid,fs = lpcresidual(y,fs,target_fs, order = order, gain=gain, scale=scale, fix_polarity=fix_polarity, normalize=normalize)
     
     # ========================
     # 3. set an expectation for the median relative postion of the GCI in the MBS
     
     # get some big residual peaks -- to estimate location of the GCI in the MBS
-    rp,_ = find_peaks(resid,height=0.3)
-    relpos = np.empty(0)
+    # (30% of the largest peak: with the default normalize=True the residual's largest peak is 1, and with
+    #  normalize=False the threshold must still not depend on the level of the audio)
+    if ratioGCI is None:
+        rp,_ = find_peaks(resid,height=0.3*np.max(np.abs(resid)))
+        relpos = np.empty(0)
 
-    for k in range(len(rp)):
-        q = np.argmin(np.fabs(imin-rp[k]))
-        if mbs[imax[q]]>0.3:
-            rel = (rp[k] - imin[q])/(imax[q] - imin[q])
-            if rel>0 and rel < 1: 
-                relpos = np.append(relpos,rel)
-    if len(relpos)==0:
-        ratioGCI = 0.5
-    else:
-        ratioGCI = np.median(relpos)  # an expectation of the location of the GCI
+        for k in range(len(rp)):
+            q = np.argmin(np.fabs(imin-rp[k]))
+            if mbs[imax[q]]>0.3:
+                rel = (rp[k] - imin[q])/(imax[q] - imin[q])
+                if rel>0 and rel < 1: 
+                    relpos = np.append(relpos,rel)
+        if len(relpos)==0:
+            ratioGCI = 0.5
+        else:
+            ratioGCI = np.median(relpos)  # an expectation of the location of the GCI
+    elif not (0 < ratioGCI < 1):
+        raise ValueError(f"gci(): ratioGCI must be between 0 and 1, not {ratioGCI!r}")
 
     # =========================
     # 4. Find the glottal closure instants (GCI) - peaks in the residual
@@ -249,6 +262,7 @@ The figure here shows the derived waves used in finding GCIs.  In the top trace,
     shimmer = np.pad(shimmer,(1,0),mode='edge')  # repeat the first one
     
     df = DataFrame({'sec': gci, 'f0':f0, 'jitter':jitter, 'soe':soe, 'shimmer':shimmer})
+    df.attrs['ratioGCI'] = float(ratioGCI)  # the value that was used (see the ratioGCI parameter)
     
     return df,mbs,resid
 

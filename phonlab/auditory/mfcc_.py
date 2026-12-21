@@ -26,7 +26,7 @@ def _deltas(c, width=2):
 
 @positive_step
 def mfcc(x, fs, n_mfcc=12, c0=True, length=0.025, step=0.01, preemph=0.97, n_mels=40, fmin=0.0, fmax=None,
-         lifter=0, window='hamming', delta=0, cmn=False):
+         lifter=0, window='hamming', delta=0, cmn=False, scale=True):
     """Compute mel frequency cepstral coefficients (MFCC), which describe the shape of the spectrum of each frame of audio in a few numbers.
 
     The steps are the usual ones (Davis & Mermelstein, 1980):
@@ -77,6 +77,8 @@ def mfcc(x, fs, n_mfcc=12, c0=True, length=0.025, step=0.01, preemph=0.97, n_mel
     cmn : boolean, default = False
         If True the mean of each of the coefficients `c1` ... `cN` over all of the frames is subtracted (cepstral mean normalization).  This reduces the effect of a constant
         change of the spectrum from the recording channel (the microphone and the room) on the coefficients.  `c0` is left alone.
+    scale : bool, float or None, default = True
+        Passed to `prep_audio()`. When a long recording is processed in chunks, scale the whole recording once with `prep_audio(scale=True)` and pass `scale=None` for every chunk
 
     Returns
     =======
@@ -130,7 +132,7 @@ def mfcc(x, fs, n_mfcc=12, c0=True, length=0.025, step=0.01, preemph=0.97, n_mel
         raise ValueError(f"mfcc(): lifter must not be negative, not {lifter}")
 
     # (no tiny noise in digital silence, so the same audio always gives the same values: a silent frame is at the LOG_FLOOR)
-    x, fs = prep_audio(x, fs, target_fs=None, preemph=preemph, scale=True, add_tiny_noise=False)
+    x, fs = prep_audio(x, fs, target_fs=None, preemph=preemph, scale=scale, add_tiny_noise=False)
 
     frame_length = int(round(length * fs))
     hop = step_samples(step, fs)

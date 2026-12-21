@@ -4,7 +4,7 @@ from ..acoustic.vad import VAD
 from ..utils.prep_audio_ import prep_audio
 
 def sine_synth(formant_data, x, fs, target_fs=16000, voiceless="copy",
-               formant_amps=(0, -8, -12.5, -29), voicing_threshold=0.8):
+               formant_amps=(0, -8, -12.5, -29), voicing_threshold=0.8, scale=True):
     """Produces 'sinewave speech' - an audio signal made up of time-varying sinusoidal waves at the frequencies of the vowel formants. 
 
 Note
@@ -37,7 +37,7 @@ and original audio are smoothed over about 3 ms.  Use `voiceless =
 
 The output has the same duration as **x**, a sampling rate of
 **target_fs**, and is scaled by :func:`phonlab.prep_audio` to its
-default level (a peak amplitude of -1 dBFS, 0.89125).  Also, short
+default level (a peak amplitude of -1 dBFS, 0.89125) unless `scale` is `None`.  Also, short
 20ms on-ramp and off-ramp amplitude contours are applied to the
 beginning and end of the audio.
 
@@ -69,6 +69,8 @@ Parameters
     voicing_threshold : float (default=0.8)
         The threshold value of probability of voicing, for determining whether a frame is voiced or voiceless.  This parameter is passed to phon.VAD().
 
+    scale : bool, float or None, default = True
+        Passed to `prep_audio()`.  When a long recording is processed in chunks, scale the whole recording once with `prep_audio(scale=True)` and pass `scale=None` for every chunk.
        
 Returns
 =======
@@ -126,7 +128,7 @@ Example
                 iwv += 1
     
     # impose the amplitude envelope of the original signal
-    env, _ = amplitude_envelope(x, fs, target_fs=target_fs)
+    env, _ = amplitude_envelope(x, fs, target_fs=target_fs, scale=scale)
     out = np.zeros(len(env))
     start = int(np.round(formant_data.sec.iloc[0]*target_fs))  # time of the first analysis frame
     n = max(0, min(len(wav), len(out)-start))
@@ -150,7 +152,7 @@ Example
     if voiceless != "sinewave":
         print("replacing voiceless parts")
         # voicing decision for each sample, from the nearest VAD frame
-        vad = VAD(x, fs,threshold = voicing_threshold)
+        vad = VAD(x, fs,threshold = voicing_threshold, scale=scale)
         vstep = vad.sec.iloc[1] - vad.sec.iloc[0]
         t = np.arange(len(wav))/target_fs
         idx = np.clip(np.round((t - vad.sec.iloc[0])/vstep).astype(int), 0, len(vad)-1)
@@ -176,7 +178,7 @@ Example
     # scale to the default level, leaving the sampling rate and the silent samples alone
     wav, fs = prep_audio(wav, target_fs, 
                          target_fs = target_fs, 
-                         scale = True,
+                         scale = scale,
                          add_tiny_noise = False)
            
     return wav,fs

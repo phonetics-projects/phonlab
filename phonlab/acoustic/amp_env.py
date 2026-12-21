@@ -2,7 +2,7 @@ import numpy as np
 import scipy
 from ..utils.prep_audio_ import prep_audio
 
-def amplitude_envelope(x, fs, bounds = [], target_fs=22050, cutoff=30, order=2 ):
+def amplitude_envelope(x, fs, bounds = [], target_fs=None, cutoff=30, order=2, scale=True):
     """ Get the amplitude envelope of an audio signal.  
     
     This routine rectifies the audio signal and then low pass filters it.  This is different from calculating an RMS amplitude contour because it gives an amplitude measurement at each point in the audio rather than measuring amplitude in discrete windows.  The filter is scipy.signal.sosfiltfilt() - a very stable filter that introduces no phase shift in the output waveform.
@@ -17,12 +17,14 @@ def amplitude_envelope(x, fs, bounds = [], target_fs=22050, cutoff=30, order=2 )
         the sampling frequency of the audio in **x** (in Hz)
     bounds : list, default = []
         a list (length 2) with the low and high edges of a bandpass filter.  By default the function calculates the amplitude envelope for the full band from 0Hz to 11025 Hz (or whatever is the Nyquist frequency, 1/2 of the target sampling rate).
-    target_fs : int, default = 22050
-        the desired sampling frequency of the output array
+    target_fs : int, default = None
+        the desired sampling frequency of the output array. By default the amplitude envelope will have the same sampling rate that the input audio has.
     cutoff : float, default = 30
         cutoff freq. for the low-pass envelope filter.
     order : int, default = 2
         order of the low-pass envelope filter
+    scale : bool, float or None, default = True
+        Passed to `prep_audio()`.  By default scale the audio to 1 dB below full scale.  When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.
     
     Returns
     =======
@@ -59,7 +61,7 @@ def amplitude_envelope(x, fs, bounds = [], target_fs=22050, cutoff=30, order=2 )
     """
     y = np.copy(x)
     y, fs = prep_audio(y,fs, target_fs = target_fs, preemph=0, 
-                       add_tiny_noise=False, verbose=False)
+                       add_tiny_noise=False, scale=scale, verbose=False)
 
     if bounds:
         coefs = scipy.signal.butter(8, bounds, fs=fs, btype='bandpass', output='sos')

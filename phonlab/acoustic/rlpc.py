@@ -33,7 +33,7 @@ def weighted_cor(x,weight,npoles):
 @renamed_kwargs(s='step', l='length', preemphasis='preemph')
 @positive_step
 def RLPC_formants(x, fs, tf = 6000, preemph = 0.94,order = -1, base = "BIC", step = 0.01, 
-                 length = 0.03, numiter=1, verbose=False):
+                 length = 0.03, numiter=1, verbose=False, scale=True, fix_polarity=True):
     """An implementation of Lee's (1988) method for Robust Linear Prediction Coding. The method computes the residual signal from a conventional LPC analysis and then uses it to down-weight samples that produce large prediction error. It is possible to iterate the residual reweighting process more than once, though not much improvement is gained after the first iteration.  Formant frequencies are found from the LPC coefficients using polynomial root solving.  A couple of functions called by `RLPC_formants()` are accelerated by the use of numba just in time (JIT) compilation into machine code.  Therefore, the first call to `RLPC_formants()` will be slower (by about 10 ms) than subsequent calls.
 
     Note that unlike other formant analysis functions, this one returns both a dataframe with analysis results and also a 2D matrix with time-varying LPC coefficients.
@@ -60,6 +60,10 @@ def RLPC_formants(x, fs, tf = 6000, preemph = 0.94,order = -1, base = "BIC", ste
         Number of robust LPC iterations to perform.  If this value is 0 the results of the conventional LPC analysis are returned with no robust recalculation of the linear prediction.
     verbose : boolean (default = False)
         Print diagnostic messages
+    scale : bool, float or None, default = True
+        Passed to `prep_audio()`.  When a long recording is processed in chunks, scale the whole recording once with `prep_audio(scale=True)` and pass `scale=None` for every chunk.
+    fix_polarity : bool, default = True
+        Passed to `prep_audio()`. When a long recording is analyzed in chunks, set the polarity of the whole recording once (`prep_audio(..., fix_polarity=True)`) and pass `fix_polarity=False` for each chunk.
             
     Returns
     =======
@@ -85,7 +89,7 @@ def RLPC_formants(x, fs, tf = 6000, preemph = 0.94,order = -1, base = "BIC", ste
     target_fs = tf*2
     
     x, fs = prep_audio(x, fs, target_fs = target_fs, preemph = preemph,
-                       scale = True, verbose = verbose, fix_polarity = True)
+                       scale = scale, verbose = verbose, fix_polarity = fix_polarity)
     
     frame_length = int(fs*length)
     hop = step_samples(step, fs)

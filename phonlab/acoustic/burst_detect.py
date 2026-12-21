@@ -8,7 +8,9 @@ def burst (x, fs, start, end):
 This function takes an array of waveform samples and returns the location in time of the most prominent stop release burst in a segment of audio indicated by the `start` and `end` parameters.  Generally, `start` and `end` are taken from a TextGrid and define a short (50ms to 150ms) segment that has been labeled as containing a consonant of interest (a stop, fricative or nasal for example). In addition to the time of the strongest burst in the time-span, a burst strength score is also returned.
 
 The algorithm was trained with audio conditioned with this call:
-    x,fs = phon.prep_audio(x,fs,target_fs=16000, scale=True, fix_polarity=True)
+    x,fs = phon.prep_audio(x,fs,target_fs=16000, fix_polarity=True)
+
+The overall level of the audio does not matter, because relative amplitudes are taken inside the function.
 
 
 The algorithm looks at sudden peaks in the acoustic waveform that correspond to a large change 
@@ -30,7 +32,6 @@ start :   float
 
 end :   float
       the time in seconds at the end of the waveform chunk in x
-
 
 
 Returns
@@ -69,8 +70,8 @@ In this example we open a sound file with `phon.loadsig()`, prepare it for the b
    Marking the burst found by `phon.burst()`
 
 """
-    # we can at least enforce 
-    y,fs = prep_audio(x, fs, target_fs=16000, scale=True,
+    # level is not changed: relative amplitudes are used inside this function
+    y,fs = prep_audio(x, fs, target_fs=16000, scale=False,
                       preemph=0.0, verbose=False)  # resample to 16kHz
     
     n_fft = 1024

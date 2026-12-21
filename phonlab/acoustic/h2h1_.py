@@ -40,6 +40,7 @@ Parameters
         By default it is twice the first `sec` in `f0df`, which is the window length of the f0 function when `f0df`
         starts with its first frame (e.g. 0.05 for `get_f0_acd()`).  If you give `h2h1()` a dataframe that does not start at the first frame (for
         example one that has been filtered to the voiced frames), pass the window length of the f0 analysis here.
+
         
 Returns
 =======
@@ -82,8 +83,7 @@ Example
 
         
     '''
-    x,fs = prep_audio(resid, fs, target_fs = 16000, 
-                      scale = True, verbose=False)
+    x,fs = prep_audio(resid, fs, target_fs = 16000, scale = None)
 
     # The analysis window is centered on the time of each row of the f0 dataframe, so no assumption is made
     # about the step between rows, or about the first row being the first frame of the f0 analysis.
