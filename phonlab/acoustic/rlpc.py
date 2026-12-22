@@ -30,7 +30,7 @@ def weighted_cor(x,weight,npoles):
     return c1[1:npoles+1]
     
 @positive_step
-def RLPC_formants(x, fs, tf = 6000, preemph = 0.94,order = -1, base = "BIC", step = 0.01, 
+def RLPC_formants(x, fs, tf = 6000, preemph = 0.94,order = -1, step = 0.01, 
                  length = 0.03, numiter=1, verbose=False, scale=True, fix_polarity=True):
     """An implementation of Lee's (1988) method for Robust Linear Prediction Coding. The method computes the residual signal from a conventional LPC analysis and then uses it to down-weight samples that produce large prediction error. It is possible to iterate the residual reweighting process more than once, though not much improvement is gained after the first iteration.  Formant frequencies are found from the LPC coefficients using polynomial root solving.  A couple of functions called by `RLPC_formants()` are accelerated by the use of numba just in time (JIT) compilation into machine code.  Therefore, the first call to `RLPC_formants()` will be slower (by about 10 ms) than subsequent calls.
 
@@ -48,8 +48,6 @@ def RLPC_formants(x, fs, tf = 6000, preemph = 0.94,order = -1, base = "BIC", ste
         value of a high frequency preemphasis (spectral tilt) factor (0-1).
     order : int (default = -1)
         The LPC 'order' (i.e. the number of coefficients in the LPC filter.  A value of -1 uses the function phon.choose_order() to determine the best value for this parameter. 
-    base : string (default = 'BIC')
-        If `order` is -1, then use this base ('BIC' or 'coef') in phon.choose_order().
     step : float (default = 0.01)
         the interval (in seconds) between successive formant measurements.
     length : float (default = 0.03)
@@ -93,9 +91,9 @@ def RLPC_formants(x, fs, tf = 6000, preemph = 0.94,order = -1, base = "BIC", ste
     hop = step_samples(step, fs)
        
     if order<0:  # guess the correct LPC order
-        order,time = choose_order(x,fs,length, base='BIC', verbose=verbose)
+        order = choose_order(x,fs,length, verbose=verbose)
         if verbose:
-            print(f"in RLPC_formants(), order is {order}, taken at time {time:.3f}")
+            print(f"in RLPC_formants(), order is {order}")
     
     frames = util.frame(x, frame_length=frame_length, 
                                 hop_length=hop, axis=0) 

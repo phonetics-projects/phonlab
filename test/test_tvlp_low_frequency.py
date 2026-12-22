@@ -46,9 +46,8 @@ def formant_medians(df, dur, frame):
 def test_choose_order_low_sample_rates(fs):
     # the 120-3000 Hz bandpass used to fail for fs <= 6000 (upper edge >= Nyquist)
     x, _ = synth_rumble(fs=fs, dur=1.0)
-    order, t = choose_order(x, fs)
+    order = choose_order(x, fs)
     assert order >= 8 and order % 2 == 0
-    assert 0 <= t <= 1.0
 
 
 @pytest.mark.parametrize("where", ["start", "end"])
@@ -62,7 +61,7 @@ def test_choose_order_peak_at_edge(where):
         x[:80] += burst
     else:
         x[-80:] += burst
-    order, t = choose_order(x, fs)
+    order = choose_order(x, fs)
     assert order >= 8 and order % 2 == 0
 
 

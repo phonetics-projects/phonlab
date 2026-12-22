@@ -643,7 +643,7 @@ def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3,
     tf : int, default = 6000
         Top frequency.  The signal will be resampled to tf*2.  The LPC poles are spread across the whole band from 0 to **tf**, so **tf** should not be much higher than the highest formant of interest.  The default is suitable for adult speech.
     order : int, default = -1
-        The number of LPC coefficients to use -- the 'order' of the LPC filter.  If this parameter is -1 then we will use `phon.choose_order(base='BIC')` to determine the best value for this parameter.  `choose_order()` assumes speech, so for other vocalizations set the order directly.
+        The number of LPC coefficients to use -- the 'order' of the LPC filter.  If this parameter is -1 then we will use `phon.choose_order()` to determine the best value for this parameter.  `choose_order()` assumes speech, so for other vocalizations set the order directly.
     length : float, default 0.1 = 100ms
         Duration of each frame in seconds.  With `qcp=True` the frame must have at least two glottal pulses in it, so if `length` is shorter than
         two periods of `f0median` (2/f0median seconds) a warning is given and that length is used.  Gowda et al.'s tests found that 100ms provides the most accurate formant measurements.  For voices with very low F0 (such as elephant rumbles), a longer frame may be needed so that each frame contains several glottal cycles.
@@ -710,9 +710,9 @@ def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3,
 
     p=order
     if p<0:  # guess the correct LPC order
-        p,order_time = choose_order(x,fs,verbose=verbose)
+        p = choose_order(x,fs,verbose=verbose)
         if verbose:
-            print(f"in TVLP_formants(), order is {p}, taken at time {order_time:.3f}")
+            print(f"in TVLP_formants(), order is {p}")
 
     max_freq = fs / 2.0
     if min_freq is None:

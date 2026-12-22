@@ -1109,8 +1109,8 @@ def LPC_tracking(x, fs, f0_range = [63,400], order = -1, preemph = 1.0, verbose 
     else: y=x
         
     if order<0:  # guess the correct LPC order
-        order,time = choose_order(y,fs,frame_length/fs)
-        if verbose: print(f"Selected LPC order is: {order}, measured at time {time:.3f}")
+        order = choose_order(y,fs,frame_length/fs)
+        if verbose: print(f"Selected LPC order is: {order}")
 
     (A,t) = get_LPC_lr(y,fs, frame_length,order)  # LPC coefs for whole file using this order
 

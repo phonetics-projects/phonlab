@@ -132,8 +132,8 @@ Track formants in a file with LPC analysis, which by default will try to pick th
         raise ValueError(f"LPC_formants(): audio is shorter than one {frame_length}-sample frame")
 
     if order < 0:  # guess the correct LPC order
-        order, time = choose_order(x, fs, length)
-        if verbose: print(f"Selected LPC order is: {order}, measured at time {time:.3f}")
+        order = choose_order(x, fs, length)
+        if verbose: print(f"Selected LPC order is: {order}")
 
     # LPC coefficients for each (windowed) frame of the whole file
     frames = util.frame(x, frame_length=frame_length, hop_length=hop, axis=0)

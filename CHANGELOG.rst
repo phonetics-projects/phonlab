@@ -39,6 +39,20 @@ Breaking changes
   ``step_size``, ``frame_duration_sec``, ``pre`` and ``preemphasis`` were accepted by keyword with a
   ``DeprecationWarning``.  Use ``step``, ``length`` and ``preemph``.  ``Audspec.step_size`` is also removed:
   use ``Audspec.step``.
+* **choose_order() chooses the LPC order in a new way, and has no ``base`` argument.**
+  **It now returns only the order**, not ``(order, time)``: use ``order = choose_order(x, fs)``.  It adds up the BIC of up to
+  10 frames (the ``n_frames`` argument) at the highest peaks of the amplitude envelope, at least 0.1 s apart, so that
+  several vowels are sampled and not just the loudest one.  The penalty for the number of coefficients is 2.5 times
+  the usual BIC penalty, and the order returned is 2 more than the one with the lowest sum (but not more than the
+  highest order tested).  Frames are only taken within 25 dB of the maximum of the envelope; a short recording that
+  has fewer separate peaks gets its extra frames from the highest parts of the envelope, overlapping by up to half a
+  frame.  In audio longer than 60 s the frames are looked for in six 10 s stretches spread through the signal, so
+  the time it takes does not grow with the length of the recording.  The first ``order`` samples of each residual,
+  which depend on samples before the frame, are no longer used.  Results change for every function that chooses the
+  order itself (``order=-1``): ``LPC_formants()``, ``RLPC_formants()``, ``TVLP_formants()``, ``nasality()`` and
+  ``track_formants()``.  The ``base='coef'`` method (the first LPC coefficient) was removed, and so was the ``base``
+  argument of ``RLPC_formants()``; the parameters after it moved up one place.  The new ``robust=True`` argument
+  down-weights the large samples of the residual (the glottal pulses) when the BIC is calculated.
 * **``amplitude_envelope()`` keeps the sampling rate of its input by default** (``target_fs=None``); it was
   22050 Hz.  Pass ``target_fs=22050`` for the old output.
 * **``DPPT_formants()`` and ``h2h1()`` no longer take some of the arguments added during this development

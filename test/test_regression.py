@@ -13,6 +13,7 @@ import warnings
 import numpy as np
 import pandas as pd
 import pytest
+import re
 
 pytestmark = pytest.mark.filterwarnings("ignore:track_formants:FutureWarning")  # deprecated, still tested
 
@@ -210,7 +211,7 @@ def test_lpc_formants_matches_track_formants_golden(monkeypatch):
     x, fs = _clip()
     df = phon.LPC_formants(x, fs, preemph=1.0, length=0.02, verbose=False)
     with np.load(GOLDEN / "track_formants_lpc.npz", allow_pickle=True) as g:
-        fcols = [c[2:] for c in g.files if c[2:] in ("F1", "F2", "F3", "F4")]
+        fcols = sorted((c[2:] for c in g.files if re.fullmatch(r"r\.F\d+", c)), key=lambda c: int(c[1:]))
         assert list(df.columns) == ["sec"] + fcols + [f"BW{i}" for i in range(1, len(fcols)+1)]
         np.testing.assert_allclose(df["sec"].to_numpy(), g["r.sec"], rtol=RTOL, atol=ATOL)
         old = np.column_stack([g[f"r.{c}"] for c in fcols])
