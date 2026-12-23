@@ -29,7 +29,7 @@ documentation stays on Read the Docs, e.g. https://phonlab.readthedocs.io/en/v0.
 The docs for the newest release are at https://phonlab.readthedocs.io/en/stable/ .
 
 
-0.3.0 (2026-12-20)
+0.3.0 (2026-12-23)
 ------------------
 
 Breaking changes
@@ -86,7 +86,7 @@ Added
   the other f0 trackers, ``CPP()``, ``VAD()``, ``HNR()``, ``mfcc()`` ``c0``, ``sgram()`` dB levels, and so on)
   do not change from chunk to chunk.  The parameter is on ``get_f0()``, ``get_f0_srh()``, ``get_f0_shs()``,
   ``get_f0_acd()``, ``HNR()``, ``CPP()``, ``cepstral_smooth()``, ``VAD()``, ``amplitude_envelope()``,
-  ``LPC_formants()``, ``IFC_formants()``, ``RLPC_formants()``, ``TVLP_formants()``, ``DPPT_formants()``,
+  ``LPC_formants()``, ``RLPC_formants()``, ``TVLP_formants()``, ``DPPT_formants()``,
   ``track_formants()``, ``nasality()``, ``nasalance()``, ``h2h1()``, ``burst()``, ``lpcresidual()``, ``gci()``,
   ``sgram()``, ``Audspec.make_zgram()``, ``mfcc()``, ``vocode()`` and ``sine_synth()``.  It is passed on to every
   inner call of ``prep_audio()``, ``amplitude_envelope()``, ``VAD()`` and ``lpcresidual()``.  (In ``sgram()`` a string
