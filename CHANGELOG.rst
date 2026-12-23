@@ -35,6 +35,11 @@ The docs for the newest release are at https://phonlab.readthedocs.io/en/stable/
 Breaking changes
 ~~~~~~~~~~~~~~~~
 
+* **prep_audio() scales by the peak in voiced speech by default** (``peak="voiced"``; it was the largest sample).
+  Every function that scales its audio with ``prep_audio()`` is affected.  Results change where the loudest sample
+  is not in voiced speech, for example a click or a burst of noise.  If no voiced peak is found (no voicing, or
+  less than 0.3 s of audio) a warning is issued and the largest sample is used, as before.  Pass
+  ``peak="absolute"`` to ``prep_audio()`` for the old scaling.
 * **The old names of renamed parameters no longer work.**  ``s``, ``l``, ``w``, ``hop_dur``, ``step_sec``,
   ``step_size``, ``frame_duration_sec``, ``pre`` and ``preemphasis`` were accepted by keyword with a
   ``DeprecationWarning``.  Use ``step``, ``length`` and ``preemph``.  ``Audspec.step_size`` is also removed:
@@ -107,8 +112,8 @@ Added
   used is now given in ``df.attrs['ratioGCI']``.  When a recording is analyzed in chunks, estimate it once and
   pass it for every chunk, so that the chunks find the same instants as the whole recording (without it,
   chunks shorter than about 30 s can shift some instants by a few samples).
-* **A ``peak`` parameter on** ``prep_audio()``: ``peak="absolute"`` (the default, as before) scales by the largest
-  sample, and ``peak="voiced"`` scales by the largest sample that occurs in voiced speech, so that a click, a pop
+* **A ``peak`` parameter on** ``prep_audio()``: ``peak="absolute"`` scales by the largest
+  sample, and ``peak="voiced"`` (the default, see Breaking changes) scales by the largest sample that occurs in voiced speech, so that a click, a pop
   or a short burst of noise does not set the level of the whole recording.  The loudest peaks are tried in order,
   and each is accepted if ``VAD()`` finds at least 40 ms of sustained voicing around it.  The artifact is then
   left above the target level (and above full scale, which ``outtype="int"`` clips).  If no voiced peak is

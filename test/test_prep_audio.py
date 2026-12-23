@@ -171,7 +171,7 @@ def _speech_with_artifact(kind):
 @pytest.mark.parametrize("kind", ["click", "burst"])
 def test_peak_voiced_ignores_a_click_or_burst(kind):
     x, fs, speech_peak, quiet = _speech_with_artifact(kind)
-    y_abs, _ = prep_audio(x, fs, target_fs=None, add_tiny_noise=False)
+    y_abs, _ = prep_audio(x, fs, target_fs=None, add_tiny_noise=False, peak="absolute")
     y_voiced, _ = prep_audio(x, fs, target_fs=None, add_tiny_noise=False, peak="voiced")
     assert np.max(np.abs(y_abs)) == pytest.approx(DEFAULT_PEAK)
     assert np.max(np.abs(y_abs[:quiet - 1])) < 0.5 * np.max(np.abs(y_abs))   # speech is small next to the artifact
@@ -184,7 +184,7 @@ def test_peak_voiced_ignores_a_click_or_burst(kind):
 
 def test_peak_voiced_equals_absolute_when_the_loudest_peak_is_speech():
     x, fs, _, _ = _speech_with_artifact(None)
-    a, _ = prep_audio(x, fs, target_fs=None, add_tiny_noise=False)
+    a, _ = prep_audio(x, fs, target_fs=None, add_tiny_noise=False, peak="absolute")
     v, _ = prep_audio(x, fs, target_fs=None, add_tiny_noise=False, peak="voiced")
     np.testing.assert_allclose(a, v)
 
@@ -201,7 +201,7 @@ def test_peak_voiced_falls_back_to_the_overall_peak_with_a_warning():
     x[[2000, 6000, 9000, 13000]] = [1.0, -0.8, 0.6, 0.9]
     with pytest.warns(UserWarning, match="voiced"):
         y, _ = prep_audio(x, 16000, target_fs=None, add_tiny_noise=False, peak="voiced")
-    ref, _ = prep_audio(x, 16000, target_fs=None, add_tiny_noise=False)
+    ref, _ = prep_audio(x, 16000, target_fs=None, add_tiny_noise=False, peak="absolute")
     np.testing.assert_allclose(y, ref)
 
 
@@ -229,3 +229,19 @@ def test_peak_must_be_absolute_or_voiced():
 def test_peak_voiced_silence_is_not_nan():
     y, _ = prep_audio(np.zeros(16000), 16000, target_fs=None, add_tiny_noise=False, peak="voiced")
     assert not np.any(np.isnan(y))
+
+
+def test_peak_voiced_is_the_default():
+    x, fs, _, _ = _speech_with_artifact('click')
+    a, _ = prep_audio(x, fs, target_fs=None, add_tiny_noise=False)
+    b, _ = prep_audio(x, fs, target_fs=None, add_tiny_noise=False, peak="voiced")
+    np.testing.assert_allclose(a, b)
+
+
+def test_the_voiced_peak_search_does_not_use_up_random_numbers():
+    x, fs, _, _ = _speech_with_artifact('click')   # sf3_cln has exact zeros, which get random noise
+    np.random.seed(0)
+    prep_audio(x, fs, target_fs=16000, add_tiny_noise=False)
+    after = np.random.rand()
+    np.random.seed(0)
+    assert np.random.rand() == after

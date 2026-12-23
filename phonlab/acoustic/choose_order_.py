@@ -12,17 +12,11 @@ STRETCH_DUR = 10     # ... of this many seconds each, spread evenly through the 
 def choose_order(x,fs,length=0.03, n_frames=10, robust=False, verbose=False):
     '''The most impactful parameter in LPC formant tracking is the 'order', the number of LPC coefficients to use in calculating a fit to the spectrum.  Many authors propose a rule of thumb having to do with the expected number of formants in the analyzed frequency range: namely that the order should be 2*nf + 2 (two times the number of formants expected in the frequency range of the analysis [0, fs/2] plus 2). 
     
-This function instead tests a number of different values of LPC order (from fs/1000 - 2 to fs/1000 + 6, in steps of 2) using several frames of audio.  The procedure is to (1) find the peaks of the band-limited (120Hz to 3000Hz, or to 90% of the Nyquist frequency if that is lower) amplitude envelope of `x`, which are the loudest parts of the vowels, (2) take a 30 ms (by default) frame of audio waveform samples around each of the `n_frames` highest peaks, (3) calculate LPC coefficients and the Bayesian Information Criterion (BIC) of the LPC residual for each of the orders in each frame, with the BIC penalty for the number of coefficients multiplied by 2.5, (4) find the order that has the lowest sum of the BICs when the BICs, and (5) return that order plus 2 (but not more than the highest order tested).  Steps 3 and 5 were chosen to give the most accurate formant tracks on the VTR corpus of hand-corrected formants.
+This function instead tests a number of different values of LPC order (from fs/1000 - 2 to fs/1000 + 6, in steps of 2) using several (n_frames) frames of audio.  The procedure is to (1) find the peaks of the band-limited (120Hz to 3000Hz) amplitude envelope of `x`, (2) take a frame of audio waveform samples around each of the `n_frames` highest peaks, (3) calculate LPC coefficients and the Bayesian Information Criterion (BIC) of the LPC residual for each of the orders in each frame, with the BIC penalty for the number of coefficients multiplied by 2.5, (4) find the order that has the lowest sum of the BICs when the BICs, and (5) return that order plus 2 (but not more than the highest order tested).  Steps 3 and 5 were chosen to give the most accurate formant tracks on the VTR corpus of hand-corrected formants.
 
-A single frame gives a noisy estimate (it may be a vowel that is not typical of the speaker), so the frames are chosen to sample several different vowels: peaks of the envelope must be at least 0.1 seconds apart.  Frames are only taken where the envelope is within 25 dB of its maximum, so that silence and faint noise are not used.  Loud noise is not detected.
+The frames are chosen to sample several different vowels, taken where the amplitude envelope is within 25 dB of its maximum. If the audio has fewer than `n_frames` separate peaks (for example, a recording of one vowel), the remaining frames are taken at the highest parts of the envelope that are not already covered, with the frames overlapping by up to half of their length.
 
-If the audio has fewer than `n_frames` separate peaks (for example, a recording of one vowel), the remaining frames are taken at the highest parts of the envelope that are not already covered, with the frames overlapping by up to half of their length.  If even this gives fewer than `n_frames` frames, all of the frames that fit are used. 
-
-So that the function is fast with long recordings, when `x` is longer than 60 seconds the frames are looked for only in six 10 second stretches spread evenly from the start to the end of the signal.
-
-The choice does not depend on the level of the audio, because a change in level adds the same amount to the BIC of every order.  The first `order` samples of a frame's residual are not used, because they depend on samples before the start of the frame.
-
-The frequency band and the range of orders that are tested assume speech.  For other kinds of audio, it will be better to choose the order directly.
+When the audio is longer than 60 seconds the frames are taken from six 10 second stretches spread evenly from the start to the end of the signal.
 
 Parameters
 ----------
@@ -35,7 +29,7 @@ Parameters
     n_frames : int (default=10)
         the largest number of frames of audio, at different peaks of the amplitude envelope, whose BICs are added.
     robust : boolean (default = False)
-        if True, down-weight the samples of the residual that are large compared to the rest (more than 1.5 standard deviations from zero), using the weights of `RLPC_formants()`, when the variance of the residual is calculated.  The large samples in the residual of voiced speech are the glottal pulses, so this makes the variance a measure of how well the LPC filter fits the residual during the closed phase of the glottal cycle, when the vocal tract resonances are least affected by the excitation.
+        if True, down-weight the samples of the residual that are large compared to the rest (more than 1.5 standard deviations from zero), using the weights of `RLPC_formants()`, when the variance of the residual is calculated.  The residual is largest at moments of glottal pulses, so the robust option reduces the influence of these samples.  The default is to not use this because in preliminary testing on the VTR corpus this option didn't improve formant tracking.
     verbose : boolean (default = False)
         if True, print messages about the operation of the function
         
