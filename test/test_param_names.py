@@ -73,7 +73,7 @@ STEP_FUNCTIONS = ["CPP", "DPPT_formants", "HNR", "LPC_formants", "RLPC_formants"
                   "cepstral_smooth", "compute_cepstrogram", "compute_mel_sgram", "compute_mt_sgram",
                   "compute_sgram", "egg_to_oq", "get_f0", "get_f0_acd", "get_f0_shs", "get_f0_srh",
                   "get_rms", "lpcresidual", "nasality", "nasalance", "tandem_fric", "Audspec", "mfcc"]
-LENGTH_FUNCTIONS = ["CPP", "DPPT_formants", "HNR", "LPC_formants", "RLPC_formants", "TVLP_formants",
+LENGTH_FUNCTIONS = ["CPP", "DPPT_formants", "HNR", "IFC_formants", "LPC_formants", "RLPC_formants", "TVLP_formants",
                     "cepstral_smooth", "choose_order", "compute_cepstrogram", "compute_mt_sgram",
                     "compute_sgram", "fricative", "get_f0_acd", "get_f0_shs", "get_f0_srh", "get_rms",
                     "lpcresidual", "nasality", "tandem_fric", "mfcc"]

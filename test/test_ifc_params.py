@@ -1,4 +1,4 @@
-"""Tests for the speaker-parameter dict (including ref_f1) and the frame_length / step arguments of IFC_formants()."""
+"""Tests for the speaker-parameter dict (including ref_f1) and the length / step arguments of IFC_formants()."""
 import numpy as np
 import pytest
 from scipy import signal
@@ -144,7 +144,7 @@ def test_low_ref_f1_without_scaling_fails_where_scaled_succeeds(lowlike):
     import warnings
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        df = phon.IFC_formants(x, fs, speaker=d, parallel=False, frame_length=0.02 * S)
+        df = phon.IFC_formants(x, fs, speaker=d, parallel=False, length=0.02 * S)
     assert not (abs(df["F1"].median() - 35) < 5 and abs(df["F2"].median() - 105) < 10)
 
 
@@ -183,37 +183,37 @@ def test_invalid_params_raise(bad):
 def test_default_frame_and_step_explicit(speechlike):
     x, fs = speechlike
     a = phon.IFC_formants(x, fs, speaker=0, parallel=False)
-    b = phon.IFC_formants(x, fs, speaker=0, parallel=False, frame_length=0.02, step=0.01)
+    b = phon.IFC_formants(x, fs, speaker=0, parallel=False, length=0.02, step=0.01)
     np.testing.assert_array_equal(a.values, b.values)
     assert np.allclose(np.diff(a["sec"].values), 0.01)
 
 
-def test_frame_length_and_step_change_timing(speechlike):
+def test_length_and_step_change_timing(speechlike):
     x, fs = speechlike
-    df = phon.IFC_formants(x, fs, speaker=0, parallel=False, frame_length=0.04)   # step defaults to half
+    df = phon.IFC_formants(x, fs, speaker=0, parallel=False, length=0.04)   # step defaults to half
     assert np.allclose(np.diff(df["sec"].values), 0.02)
     assert abs(df["sec"].iloc[0] - 0.02) < 1e-6                                   # first frame centre
-    df2 = phon.IFC_formants(x, fs, speaker=0, parallel=False, frame_length=0.04, step=0.005)
+    df2 = phon.IFC_formants(x, fs, speaker=0, parallel=False, length=0.04, step=0.005)
     assert np.allclose(np.diff(df2["sec"].values), 0.005)
     # a longer frame still finds the same vowel
     assert abs(df["F1"].median() - 600) < 60 and abs(df["F2"].median() - 1400) < 140
 
 
-def test_frame_length_mismatch_warns(speechlike):
+def test_length_mismatch_warns(speechlike):
     x, fs = speechlike
     low = dict(_as_dict(0), fr=[4.0, 42, 125, 208, 292])          # f0 notch at 4 Hz
-    with pytest.warns(UserWarning, match="frame_length"):
+    with pytest.warns(UserWarning, match="frame length"):
         phon.IFC_formants(x, fs, speaker=low, parallel=False)      # 20 ms frame: far too short
-    with pytest.warns(UserWarning, match="frame_length"):
-        phon.IFC_formants(x, fs, speaker=0, parallel=False, frame_length=0.2)   # 12 notch periods
+    with pytest.warns(UserWarning, match="frame length"):
+        phon.IFC_formants(x, fs, speaker=0, parallel=False, length=0.2)   # 12 notch periods
     import warnings
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         phon.IFC_formants(x, fs, speaker=0, parallel=False)
-        phon.IFC_formants(x, fs, speaker=_male_at(35), parallel=False, frame_length=0.3)   # matched pair
+        phon.IFC_formants(x, fs, speaker=_male_at(35), parallel=False, length=0.3)   # matched pair
 
 
-@pytest.mark.parametrize("kw", [dict(frame_length=0.005), dict(frame_length=0), dict(step=0), dict(step=-0.01),
+@pytest.mark.parametrize("kw", [dict(length=0.005), dict(length=0), dict(step=0), dict(step=-0.01),
                                 dict(step=float("nan")), dict(step="0.01"), dict(step=None)])
 def test_bad_frame_or_step_raises(speechlike, kw):
     x, fs = speechlike
