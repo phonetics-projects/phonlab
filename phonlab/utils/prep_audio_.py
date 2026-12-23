@@ -123,13 +123,13 @@ Parameters
         Print information about the processing.
 
     peak : string {"absolute", "voiced"}, default = "voiced"
-        Which peak `scale` sets to the target level.  `peak` has no effect if `scale` is `None` or `False`.
+        Where to find the maximum loudness in the audio when scaling the amplutude.
 
         - **"absolute"** is the largest absolute sample value in the audio.  A click, a pop or a burst of noise that is louder than the speech then sets the level of everything else.
         - **"voiced"** is the largest absolute sample value that occurs in voiced speech.  A peak is considered to be in voiced speech when `VAD()` finds voicing sustained for at least 40 ms around it.  Peaks that are not in voicing (clicks, taps, short bursts of noise) do not set the level, so they can end up above the target level (and above full scale, which `outtype = "int"` clips). Sustained noise or tones that `VAD()` scores as voiced are not rejected, so a long burst of noise can still set the level.
 
         If no voiced peak is found (no voicing, or less than 0.3 seconds of audio) the absolute peak is used.  A warning says so when `verbose` is True.
-
+    
 
 Returns
 =======
