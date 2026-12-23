@@ -28,6 +28,13 @@ GOLDEN = Path(__file__).parent / "golden"
 # FFT, BLAS and float32 arithmetic differ slightly.  CI saw relative differences of about 1e-4 in
 # sine_synth, compute_cepstrogram, nasality and TVLP_formants, so allow 10x that.
 RTOL, ATOL = 1e-3, 1e-6
+# Cases that need a looser (rtol, atol) than the default, for values that are near zero or are sensitive to
+# rounding.  The differences that CI saw are in parentheses.
+TOLERANCES = {
+    "sine_synth": (RTOL, 5e-5),       # waveform samples near zero (1.3e-5)
+    "cepstral_smooth": (RTOL, 2e-5),  # cepstral values near zero (3.8e-6)
+    "RLPC_formants": (RTOL, 1e-3),    # LPC coefficients after the iterative reweighting (2.6e-4)
+}
 MAX_STORED = 2000
 SR_NYQ = 6000  # Nyquist frequency of the 12 kHz formant analyses
 
@@ -171,12 +178,13 @@ def test_golden(name, request):
         expected = {k: g[k] for k in g.files}
 
     assert set(result) == set(expected), "output structure changed"
+    rtol, atol = TOLERANCES.get(name, (RTOL, ATOL))
     for k, exp in expected.items():
         got = result[k]
         assert got.shape == exp.shape, f"{k}: shape {got.shape} != {exp.shape}"
         if exp.dtype.kind in "fiu" and got.dtype.kind in "fiu":
             np.testing.assert_allclose(
-                got.astype(float), exp.astype(float), rtol=RTOL, atol=ATOL,
+                got.astype(float), exp.astype(float), rtol=rtol, atol=atol,
                 equal_nan=True, err_msg=k)
         else:
             assert (got == exp).all(), f"{k} differs"

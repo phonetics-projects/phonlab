@@ -102,7 +102,8 @@ def test_processing_in_chunks_gives_the_same_values(audio, monkeypatch):
     x, fs = audio
     whole = phon.mfcc(x, fs)
     monkeypatch.setattr(mf, "CHUNK_ELEMENTS", 3 * 512)    # three frames at a time
-    np.testing.assert_array_equal(phon.mfcc(x, fs).to_numpy(), whole.to_numpy())
+    # not exactly equal: the matrix product with the filters can round differently for a different number of frames
+    np.testing.assert_allclose(phon.mfcc(x, fs).to_numpy(), whole.to_numpy(), rtol=0, atol=1e-10)
 
 
 def test_silence_is_finite_and_the_same_every_time():

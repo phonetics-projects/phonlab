@@ -220,6 +220,7 @@ def extract_formants_single_timepoint(ak_t, fs, max_bandwidth, min_freq, max_fre
         ak_t = np.ascontiguousarray(ak_t, dtype=np.float32)
         # Find roots of LP polynomial
         roots = np.roots(ak_t)
+        roots = roots[np.imag(roots) > 0]  # only keep one of each conjugate pair; real roots are not resonances
     except (np.linalg.LinAlgError, ValueError):
         # If root finding fails, return empty
         return np.array([], dtype=np.float32), np.array([], dtype=np.float32)

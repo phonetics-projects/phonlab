@@ -120,6 +120,13 @@ Added
   found the absolute peak is used, and with ``verbose=True`` a warning is issued.  Sustained noise that ``VAD()`` scores as voiced is
   not rejected.  Use it once on the whole recording before it is cut into chunks.
 
+Fixed
+~~~~~
+
+* **TVLP_formants() no longer reports a formant at the Nyquist frequency.**  A real root of the LPC polynomial
+  is not a resonance, but it could appear as a formant just below ``tf`` Hz (on some computers and not others).
+  Such values are now NaN, as in ``LPC_formants()`` and ``RLPC_formants()``.
+
 
 0.1.0 (2026-11-09)
 ------------------
