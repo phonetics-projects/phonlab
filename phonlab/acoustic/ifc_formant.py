@@ -8,7 +8,6 @@ from pandas import DataFrame
 from scipy import signal
 
 from ..utils.prep_audio_ import prep_audio
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, step_samples
 
 # constants
@@ -485,7 +484,6 @@ def ifc_warmup_numba(verbose=True):
         print(" done")
 
 
-@renamed_kwargs(preemphasis='preemph')
 @positive_step
 def IFC_formants(x, fs, preemph = 0.94, speaker = 0, 
                  parallel = True, verbose=False, length=None, step=None):
@@ -664,7 +662,7 @@ Use Inverse Filter Control to track formants in a file
 
     y, fs = prep_audio(x, fs, target_fs = sr,  # resample to the analysis rate
                        preemph = preemph,  # apply preemphasis
-                       scale = True, verbose=verbose)  
+                       scale = None, verbose=verbose)  
  
     centers, res = _ifc_analyze(y, fs, speaker, parallel, length, step)
     if len(centers) == 0:

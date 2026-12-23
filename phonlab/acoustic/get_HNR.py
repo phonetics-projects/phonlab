@@ -4,12 +4,10 @@ import numpy as np
 from librosa import util
 from numpy.fft import rfft, irfft
 from pandas import DataFrame
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, step_samples
 
-@renamed_kwargs(s='step', l='length')
 @positive_step
-def HNR(x,fs, f0_range = [64,400], length= 0.06, step=0.005, target_time = None):
+def HNR(x,fs, f0_range = [64,400], length= 0.06, step=0.005, target_time = None, scale = True, fix_polarity = True):
     '''Compute the Harmonics-to-Noise Ratio using the Cepstrum-Based method given by de Krom (1993).
 The matlab implementation by Yen-Liang Shue (2009) which is a part of the VoiceSauce collection of 
 software provided some valuable pointers in how to implement de Krom's method.  One difference between
@@ -36,6 +34,10 @@ Parameters
     target_time : float, default = None
         If a time value (in seconds) is given, diagnostic matplotlib plots of the spectrum and cepstrum 
         will be produced.
+    scale : bool, float or None, default = True
+        Passed to `prep_audio()`. When a long recording is processed in chunks, scale the whole recording once with `prep_audio(scale=True)` and pass `scale=None` for every chunk.
+    fix_polarity : bool, default = True
+        Passed to `prep_audio()`.  When a long recording is processed in chunks, set the polarity of the whole recording once (`prep_audio(..., fix_polarity=True)`) and pass `fix_polarity=False` for each chunk.
     
 Returns
 =======
@@ -79,7 +81,7 @@ at time 2.1 seconds in the file 'sf3_cln.wav'. In the top panel we see the log m
 
     '''
     x,fs = prep_audio(x,fs,target_fs=16000,
-                      scale=True, fix_polarity=True)
+                      scale=scale, fix_polarity=fix_polarity)
     
     frame_length = int(length*fs)
     hop = step_samples(step, fs)

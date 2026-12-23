@@ -5,7 +5,6 @@ from scipy.signal import windows, lfilter
 
 from ..utils.prep_audio_ import prep_audio
 from numba import njit
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, step_samples
 
 @njit(cache=True)
@@ -57,10 +56,9 @@ def _window_sum(w, hop):
     return np.pad(np.asarray(w, dtype=np.float64), (0, n - len(w))).reshape(-1, hop).sum(axis=0).max()
 
 
-@renamed_kwargs(s='step', l='length')
 @positive_step
 def lpcresidual(y, fs, target_fs=16000, order = 18, length=0.04, step=0.005, window='cosine',
-                gain='speech', normalize=True):
+                gain='speech', normalize=True, scale=True, fix_polarity=True):
     """Compute the residual signal which results from filtering the input audio array **y** 
 using LPC inverse filtering. This signal is useful in voice quality and periodicity routines, and
 (with `gain=None`) as an excitation source for source-filter resynthesis.
@@ -111,6 +109,10 @@ Parameters
         Divide the residual by its peak absolute value, so that the largest sample is 1.0.  If False, the
         residual keeps its level, which is that of the prediction error of the audio after it has been
         resampled and scaled by `prep_audio()` (see `gain`).
+    scale : bool, float or None, default = True
+        Passed to `prep_audio()`.  When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.
+    fix_polarity : bool, default = True
+        Passed to `prep_audio()`. When a long recording is analyzed in chunks, set the polarity of the whole recording once (`prep_audio(..., fix_polarity=True)`) and pass `fix_polarity=False` for each chunk.
 
 Returns
 =======
@@ -133,7 +135,7 @@ Raises
         raise ValueError(f"lpcresidual(): gain must be 'speech' or None, not {gain!r}")
 
     # 1. Resample and Pre-process
-    x, fs = prep_audio(y, fs, target_fs=target_fs, preemph=0, fix_polarity=True)
+    x, fs = prep_audio(y, fs, target_fs=target_fs, preemph=0, scale=scale, fix_polarity=fix_polarity)
     x = x.astype(np.float32) # Use float32 for speed and memory efficiency
     
     frame_length = int(fs * length)
@@ -175,9 +177,7 @@ Raises
 
     # 5. Energy Normalization (each frame, if gain='speech')
     # The frame of the residual is scaled so that its energy is that of the frame of audio that it came from:
-    # inv *= sqrt(sum(frame**2) / sum(inv**2)), as in COVAREP.  (Before 0.2.0 the sums were over all the frames at
-    # once, which gave one number for the whole file, and the final peak normalization removed it:
-    # it did nothing.)  The sums are in float64.  A frame with no energy in the residual is left as it is.
+    # inv *= sqrt(sum(frame**2) / sum(inv**2)), as in COVAREP.
     if gain == 'speech':
         frame_energy = np.einsum('ij,ij->i', frames, frames, dtype=np.float64)
         inv_energy = np.einsum('ij,ij->i', inv, inv, dtype=np.float64)

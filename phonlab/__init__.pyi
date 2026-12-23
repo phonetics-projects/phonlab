@@ -76,9 +76,10 @@ from .acoustic.rhythm import get_rhythm_spectrum,rhythmogram
 __all__ += ["get_rhythm_spectrum", 
             "rhythmogram"]
 
-from .acoustic.sgram_ import sgram, compute_sgram
+from .acoustic.sgram_ import sgram, compute_sgram, typed_sgram
 __all__ += ["sgram", 
-            "compute_sgram"]
+            "compute_sgram",
+            "typed_sgram"]
 
 from .acoustic.tidypraat import formant_to_df, pitch_to_df, intensity_to_df, mfcc_to_df
 __all__ += ["formant_to_df", 

@@ -8,7 +8,6 @@ from numba import jit
 # prep_audio, choose_order
 from ..utils.prep_audio_ import prep_audio
 from ..acoustic.choose_order_ import choose_order
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, step_samples
 
 @jit(nopython=True, cache=True)
@@ -30,10 +29,9 @@ def weighted_cor(x,weight,npoles):
             c1[j] += x[n] * x[n-j] * weight[n]
     return c1[1:npoles+1]
     
-@renamed_kwargs(s='step', l='length', preemphasis='preemph')
 @positive_step
-def RLPC_formants(x, fs, tf = 6000, preemph = 0.94,order = -1, base = "BIC", step = 0.01, 
-                 length = 0.03, numiter=1, verbose=False):
+def RLPC_formants(x, fs, tf = 6000, preemph = 0.94,order = -1, step = 0.01, 
+                 length = 0.03, numiter=1, verbose=False, scale=True, fix_polarity=True):
     """An implementation of Lee's (1988) method for Robust Linear Prediction Coding. The method computes the residual signal from a conventional LPC analysis and then uses it to down-weight samples that produce large prediction error. It is possible to iterate the residual reweighting process more than once, though not much improvement is gained after the first iteration.  Formant frequencies are found from the LPC coefficients using polynomial root solving.  A couple of functions called by `RLPC_formants()` are accelerated by the use of numba just in time (JIT) compilation into machine code.  Therefore, the first call to `RLPC_formants()` will be slower (by about 10 ms) than subsequent calls.
 
     Note that unlike other formant analysis functions, this one returns both a dataframe with analysis results and also a 2D matrix with time-varying LPC coefficients.
@@ -50,8 +48,6 @@ def RLPC_formants(x, fs, tf = 6000, preemph = 0.94,order = -1, base = "BIC", ste
         value of a high frequency preemphasis (spectral tilt) factor (0-1).
     order : int (default = -1)
         The LPC 'order' (i.e. the number of coefficients in the LPC filter.  A value of -1 uses the function phon.choose_order() to determine the best value for this parameter. 
-    base : string (default = 'BIC')
-        If `order` is -1, then use this base ('BIC' or 'coef') in phon.choose_order().
     step : float (default = 0.01)
         the interval (in seconds) between successive formant measurements.
     length : float (default = 0.03)
@@ -60,6 +56,10 @@ def RLPC_formants(x, fs, tf = 6000, preemph = 0.94,order = -1, base = "BIC", ste
         Number of robust LPC iterations to perform.  If this value is 0 the results of the conventional LPC analysis are returned with no robust recalculation of the linear prediction.
     verbose : boolean (default = False)
         Print diagnostic messages
+    scale : bool, float or None, default = True
+        Passed to `prep_audio()`.  When a long recording is processed in chunks, scale the whole recording once with `prep_audio(scale=True)` and pass `scale=None` for every chunk.
+    fix_polarity : bool, default = True
+        Passed to `prep_audio()`. When a long recording is analyzed in chunks, set the polarity of the whole recording once (`prep_audio(..., fix_polarity=True)`) and pass `fix_polarity=False` for each chunk.
             
     Returns
     =======
@@ -85,15 +85,15 @@ def RLPC_formants(x, fs, tf = 6000, preemph = 0.94,order = -1, base = "BIC", ste
     target_fs = tf*2
     
     x, fs = prep_audio(x, fs, target_fs = target_fs, preemph = preemph,
-                       scale = True, verbose = verbose, fix_polarity = True)
+                       scale = scale, verbose = verbose, fix_polarity = fix_polarity)
     
     frame_length = int(fs*length)
     hop = step_samples(step, fs)
        
     if order<0:  # guess the correct LPC order
-        order,time = choose_order(x,fs,length, base='BIC', verbose=verbose)
+        order = choose_order(x,fs,length, verbose=verbose)
         if verbose:
-            print(f"in RLPC_formants(), order is {order}, taken at time {time:.3f}")
+            print(f"in RLPC_formants(), order is {order}")
     
     frames = util.frame(x, frame_length=frame_length, 
                                 hop_length=hop, axis=0) 

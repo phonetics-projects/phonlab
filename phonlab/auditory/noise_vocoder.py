@@ -122,7 +122,7 @@ Returns
         y[idx] = scipy.signal.sosfiltfilt(coefs, x)  # filter each band
     return y
 
-def vocode(x, fs, bands, target_fs = None):
+def vocode(x, fs, bands, target_fs = None, scale = True):
     """ 
 Noise vocoding - replace sound with bandpassed noise, using a bank of filters defined by bands.
 
@@ -140,6 +140,9 @@ bands : list
     A list of n bandpass filter lower/upper cut off freqs (n,2), as returned by third_octave_bands() or shannon_bands()
 target_fs : int, default None
     the desired sampling frequency of the resulting vocoded signal.  **None** keeps the rate at the value passed in **fs**.
+
+scale : bool, float or None, default = True
+    Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  By default the envelope of each band is also peak normalized, separately, so the level of the output does not depend on the level of the input.  With `scale=None` nothing is rescaled: the output is proportional to the level of the input, and the relative levels of the bands are kept.  When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` if desired, and then pass `scale=None` for every chunk.
         
 Returns
 =======
@@ -172,7 +175,7 @@ Example
 
 
     """
-    y, fs = prep_audio(x, fs, scale = True,
+    y, fs = prep_audio(x, fs, scale = scale,
                        target_fs = target_fs, 
                        preemph=0, verbose= False)
 
@@ -185,7 +188,7 @@ Example
     vocoded_noise = np.zeros((n_channels, n_samples))
     
     for idx, (x_band, noise_band) in enumerate(zip(filtered_y, filtered_noise)):
-        envelope,fs = amplitude_envelope(x_band,fs,target_fs=None)
+        envelope,fs = amplitude_envelope(x_band,fs,target_fs=None,scale=scale)
         vocoded_noise[idx] = envelope * noise_band
     return np.sum(vocoded_noise, axis=0), fs
 

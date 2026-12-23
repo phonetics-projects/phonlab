@@ -5,7 +5,6 @@ from numba import jit, prange
 from ..utils.prep_audio_ import prep_audio
 from ..acoustic.gci import gci
 from ..acoustic.choose_order_ import choose_order
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, step_samples
 
 # This set of functions was written interactively with the AI model Claude, translating
@@ -221,6 +220,7 @@ def extract_formants_single_timepoint(ak_t, fs, max_bandwidth, min_freq, max_fre
         ak_t = np.ascontiguousarray(ak_t, dtype=np.float32)
         # Find roots of LP polynomial
         roots = np.roots(ak_t)
+        roots = roots[np.imag(roots) > 0]  # only keep one of each conjugate pair; real roots are not resonances
     except (np.linalg.LinAlgError, ValueError):
         # If root finding fails, return empty
         return np.array([], dtype=np.float32), np.array([], dtype=np.float32)
@@ -439,7 +439,7 @@ def tvlptoformants(all_ak, frame_length_samples, step, fs,
 
 
 def tvlp_batch(x, fs, frame_length, p, q, norm, qcp=True, 
-               f0median=200, max_iter=10, verbose=False):
+               f0median=200, max_iter=10, verbose=False, scale=True, fix_polarity=True):
     """
     Process long audio files in parallel using Numba.
     Returns only time-varying coefficients (aki matrices are not stored).
@@ -456,7 +456,7 @@ def tvlp_batch(x, fs, frame_length, p, q, norm, qcp=True,
         # gain=None keeps the results of 0.1.0.  (With the default gain='speech' the glottal closure instants of the synthetic
         # very low pitched rumble in test_tvlp_low_frequency.py are as good or better, but one of them moves by 17 ms and
         # the median F4 of the TVLP analysis moves from 680 to 758 Hz, so TVLP's results are sensitive to a few instants.)
-        gci_df,mbs,resid = gci(x,fs,f0median, target_fs=fs,order=None,cthresh=0.0, gain=None)
+        gci_df,mbs,resid = gci(x,fs,f0median, target_fs=fs,order=None,cthresh=0.0, gain=None, scale=scale, fix_polarity=fix_polarity)
         w = qcp_wt(x, gci_df['sec'], fs)
     else:
         w = np.ones(len(x), dtype=np.float32)
@@ -626,11 +626,10 @@ def tvlp_warmup_numba(verbose=True):
     _ = _process_frames_l1_parallel(frames[:2], weights[:2], 10, 3, max_iter=1)
     
 
-@renamed_kwargs(frame_duration_sec='length', pre='preemph')
 @positive_step
 def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3, 
                   norm='l2', qcp=True, step=0.01, nformants=4, f0median=200, preemph=0.95,
-                  min_freq=None, max_bandwidth=800, use_parallel=False, verbose=False):
+                  min_freq=None, max_bandwidth=800, use_parallel=False, verbose=False, scale=True, fix_polarity=True):
     """
     This formant tracking function implements the time-varying, pitch synchronous, method that was described by Gowda et al. (2020).  The most important innovation of this method is that it smooths the Linear Prediction coefficients over time, providing a continuity constraint at the level of the LP coefficients. The second most important feature of the method is that (like Robust LPC) the method can optionally weight the audio samples pitch synchronously so the LP coefficients are calculated from the glottal closed phase where the assumptions of LPC analysis are better met.  The third innovation, which also seems to be both the most computationally costly and least important for good formant tracking, is that the LP coefficients can be calculated minimizing the L1 (city-block) norm rather than the default L2 norm (Euclidean distance).  The L1 norm is much slower than the L2 norm and results in almost no change in the derived formant frequencies.   
 
@@ -645,7 +644,7 @@ def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3,
     tf : int, default = 6000
         Top frequency.  The signal will be resampled to tf*2.  The LPC poles are spread across the whole band from 0 to **tf**, so **tf** should not be much higher than the highest formant of interest.  The default is suitable for adult speech.
     order : int, default = -1
-        The number of LPC coefficients to use -- the 'order' of the LPC filter.  If this parameter is -1 then we will use `phon.choose_order(base='BIC')` to determine the best value for this parameter.  `choose_order()` assumes speech, so for other vocalizations set the order directly.
+        The number of LPC coefficients to use -- the 'order' of the LPC filter.  If this parameter is -1 then we will use `phon.choose_order()` to determine the best value for this parameter.  `choose_order()` assumes speech, so for other vocalizations set the order directly.
     length : float, default 0.1 = 100ms
         Duration of each frame in seconds.  With `qcp=True` the frame must have at least two glottal pulses in it, so if `length` is shorter than
         two periods of `f0median` (2/f0median seconds) a warning is given and that length is used.  Gowda et al.'s tests found that 100ms provides the most accurate formant measurements.  For voices with very low F0 (such as elephant rumbles), a longer frame may be needed so that each frame contains several glottal cycles.
@@ -672,6 +671,10 @@ def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3,
         Note: Usually doesn't work in Jupyter notebooks, set to False for notebooks
     verbose : bool, default=False
         Print progress
+    scale : bool, float or None, default = True
+        Passed to `prep_audio()`. 
+    fix_polarity : bool, default = True
+        Passed to `prep_audio()` When a long recording is analyzed in chunks, set the polarity of the whole recording once (`prep_audio(..., fix_polarity=True)`) and pass `fix_polarity=False` for each chunk.
     
     Returns
     =======
@@ -699,18 +702,18 @@ def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3,
 
     target_fs = tf * 2
     x, fs = prep_audio(x, fs, target_fs = target_fs,
-                       scale = True,
+                       scale = scale,
                        preemph = preemph,
-                       fix_polarity = True,
+                       fix_polarity = fix_polarity,
                        pad_to=length,
                        verbose = verbose)
     frame_length_samples = round(length * fs)  # must match prep_audio()'s pad_to rounding, or the reshape in tvlp_batch() breaks
 
     p=order
     if p<0:  # guess the correct LPC order
-        p,order_time = choose_order(x,fs,verbose=verbose)
+        p = choose_order(x,fs,verbose=verbose)
         if verbose:
-            print(f"in TVLP_formants(), order is {p}, taken at time {order_time:.3f}")
+            print(f"in TVLP_formants(), order is {p}")
 
     max_freq = fs / 2.0
     if min_freq is None:
@@ -740,7 +743,7 @@ def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3,
     
     all_ak = tvlp_batch(
         x, fs, frame_length=frame_length_samples, p=p, q=q, 
-        norm=norm, qcp=qcp, f0median=f0median, verbose=verbose
+        norm=norm, qcp=qcp, f0median=f0median, verbose=verbose, scale=scale, fix_polarity=fix_polarity
     )
     
     if verbose:

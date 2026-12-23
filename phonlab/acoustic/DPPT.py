@@ -5,7 +5,6 @@ from pandas import DataFrame
 import numpy as np
 from numba import jit
 from ..utils.prep_audio_ import prep_audio
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, step_samples
 
 def formantPeakPick(spec,n=6):  # maybe replace with scipy.pickpeaks ??
@@ -23,7 +22,6 @@ def formantPeakPick(spec,n=6):  # maybe replace with scipy.pickpeaks ??
     return peakIndex
 
     
-@renamed_kwargs(s='step', l='length', pre='preemph', preemphasis='preemph')
 @positive_step
 def DPPT_formants(x,fs, preemph=0, length=0.03, step=0.01, deltaF=1100, n=6):
     '''Bozkurt et al.'s (2004) Differential-Phase Peak Tracking (DPPT) method of vowel formant 
@@ -67,7 +65,7 @@ def DPPT_formants(x,fs, preemph=0, length=0.03, step=0.01, deltaF=1100, n=6):
 
     n : int, default = 6
         The required width of a peak, in terms of the number of steps in the spectrum.  The default as in Bozkurt et al. is about 80 Hz wide.
-
+ 
 
     Returns
     -------
@@ -131,8 +129,7 @@ def DPPT_formants(x,fs, preemph=0, length=0.03, step=0.01, deltaF=1100, n=6):
 
 
     '''
-    x,fs = prep_audio(x, fs, target_fs=16000, 
-                      preemph=preemph, fix_polarity=True) 
+    x,fs = prep_audio(x, fs, target_fs=16000, preemph=preemph) 
 
     numFormants = 5
     fsLR = 2048

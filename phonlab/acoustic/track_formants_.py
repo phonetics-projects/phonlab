@@ -3,11 +3,11 @@ from scipy import signal
 from scipy import fft
 import librosa
 import math
+import warnings
 import functools
 from numba import njit, prange
 from pandas import DataFrame
 from ..utils.prep_audio_ import prep_audio
-from ..utils.deprecation import renamed_kwargs
 from ..acoustic.choose_order_ import choose_order
 
 # constants and global variables
@@ -1072,7 +1072,7 @@ def get_LPC_lr(x,fs, frame_length,p):
     A = librosa.lpc(frames, order=p,axis= -1)
     return A,t
 
-def LPC_tracking(x, fs, f0_range = [63,400], order = -1, preemph = 1.0, verbose = False):
+def LPC_tracking(x, fs, f0_range = [63,400], order = -1, preemph = 1.0, verbose = False, scale = True):
     '''LPC_tracking() uses the Librosa implementation of linear predictive coding 
 (Markel & Gray) to find the vowel formant frequencies in a sound file, or array of audio samples.  Formant freqquencies are found from the LPC coefficients using polynomial root solving.  The function also uses the LPC coefficients to inverse filter the waveform and then calculate f0 (voice pitch) from the quasi glottal waveform using autocorrelation. The peak autocorrelation values are normalized and returned as a voicing score between 0 and 1.  Finally, the RMS amplitude of the waveform in each frame of audio is also returned.  A dataframe of measurements is returned with data at intervals of 10ms.  
  
@@ -1098,7 +1098,7 @@ def LPC_tracking(x, fs, f0_range = [63,400], order = -1, preemph = 1.0, verbose 
 
     if verbose: print(f"LPC_tracking(), with order set to {order}, and pitch range {f0_range}")
 
-    x, fs = prep_audio(x, fs, target_fs = SR, scale = True,
+    x, fs = prep_audio(x, fs, target_fs = SR, scale = scale,
                        preemph = 0, verbose= verbose)
     
     rms = librosa.feature.rms(y=x,frame_length=frame_length, 
@@ -1109,8 +1109,8 @@ def LPC_tracking(x, fs, f0_range = [63,400], order = -1, preemph = 1.0, verbose 
     else: y=x
         
     if order<0:  # guess the correct LPC order
-        order,time = choose_order(y,fs,frame_length/fs)
-        if verbose: print(f"Selected LPC order is: {order}, measured at time {time:.3f}")
+        order = choose_order(y,fs,frame_length/fs)
+        if verbose: print(f"Selected LPC order is: {order}")
 
     (A,t) = get_LPC_lr(y,fs, frame_length,order)  # LPC coefs for whole file using this order
 
@@ -1149,7 +1149,7 @@ def LPC_tracking(x, fs, f0_range = [63,400], order = -1, preemph = 1.0, verbose 
     return df
 
 
-def IFC_tracking(x, fs, preemph = 0.94, f0_range = [63,400], speaker=0, verbose = False, jit = None, parallel = None):
+def IFC_tracking(x, fs, preemph = 0.94, f0_range = [63,400], speaker=0, verbose = False, jit = None, parallel = None, scale = True):
     '''IFC_tracking() -- inverse filter control formant tracking of a whole waveform; see track_formants().
     For method 'ifc', jit (default: the module constant IFC_JIT) sends all frames through the compiled
     IFC_process_frames(), on all cores unless parallel is False (default: IFC_PARALLEL); otherwise, and
@@ -1160,7 +1160,7 @@ def IFC_tracking(x, fs, preemph = 0.94, f0_range = [63,400], speaker=0, verbose 
     if verbose: 
         print(f"IFC_tracking(), using method {g_method}, with speaker set to {speaker}, and pitch range {f0_range}")
 
-    x, fs = prep_audio(x, fs, target_fs = SR, scale = True, 
+    x, fs = prep_audio(x, fs, target_fs = SR, scale = scale, 
                        preemph = 0, verbose = verbose) 
 
     rms = librosa.feature.rms(y=x,frame_length=frame_length, 
@@ -1168,7 +1168,7 @@ def IFC_tracking(x, fs, preemph = 0.94, f0_range = [63,400], speaker=0, verbose 
     rms = 20*np.log10(rms[0])
 
     # apply preemphasis
-    y, fs = prep_audio(x,fs,preemph=preemph,target_fs=fs,verbose=False) 
+    y, fs = prep_audio(x,fs,preemph=preemph,target_fs=fs,scale=scale,verbose=False) 
 
     if g_method == "ifc" and jit:
         # method 'ifc': every frame through the compiled analysis at once (see IFC_process_frames())
@@ -1204,12 +1204,23 @@ def IFC_tracking(x, fs, preemph = 0.94, f0_range = [63,400], speaker=0, verbose 
 
     return df
 
-@renamed_kwargs(preemphasis='preemph')
 def track_formants(x,fs, method='lpc', preemph = 1.0, 
                    f0_range = [63,400], speaker = 0, 
-                   order= -1, verbose = False):
-    """***Deprecated - use one of the ###_formants() functions***
-    
+                   order= -1, verbose = False, scale = True):
+    """Computes the vowel formant values in audio of speech.  **Deprecated: use** `IFC_formants()`, `LPC_formants()` **or** `RLPC_formants()` **instead.**
+
+.. deprecated:: 0.3.0
+   `track_formants()` will be removed in phonlab 0.4.0.  Replace the call as follows, and use `get_rms()` and
+   `get_f0()` if you need the ``rms``, ``f0`` and ``c`` columns, which the new functions do not return.
+
+   ============================================  ==========================================
+   Old call                                      New call
+   ============================================  ==========================================
+   ``track_formants(x, fs)``                     ``LPC_formants(x, fs, preemph=1.0)``
+   ``track_formants(x, fs, method='ifc')``       ``IFC_formants(x, fs, preemph=1.0)``
+   (no equivalent)                               ``RLPC_formants(x, fs)``
+   ============================================  ==========================================
+
 Computes the vowel formant values in audio of speech.
     
 The function uses either LPC analysis or the IFC method to calculate vowel formants (the resonant frequencies of the vocal tract) and then returns a dataframe of measurements (formants, f0, voicing, and amplitude) at 10ms intervals for the duration of sound.
@@ -1252,6 +1263,9 @@ order : int, default = -1
 
 verbose : boolean, default = False
     True means print progress or warning messages
+
+scale : bool, float or None, default = True
+    Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input. (This matters for the `rms` column of `track_formants()`, which is an absolute level; the formant frequencies themselves do not depend on the level.)  **When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.**  This is required because the `rms` column is an absolute level (the formants, `f0` and `c` do not depend on it); with `scale=True` each chunk would be scaled to its own peak, so the values would differ from chunk to chunk.
 
 Returns
 =======
@@ -1321,7 +1335,9 @@ the spectrogram of `x`, and the seaborn graphics package is used to add the form
    Plotting the formants found by `track_formants(... method='ifc')`, on the spectrogram of the utterance.
 
 """
-
+    warnings.warn("track_formants() is deprecated and will be removed in phonlab 0.4.0. "
+                  "Use IFC_formants(), LPC_formants() or RLPC_formants() instead.",
+                  FutureWarning, stacklevel=2)
     if method not in TRACKING_METHODS:
         raise ValueError(f"track_formants(): unknown method {method!r}; "
                          f"expected one of {', '.join(map(repr, TRACKING_METHODS))}")
@@ -1329,10 +1345,10 @@ the spectrogram of `x`, and the seaborn graphics package is used to add the form
     
     if method == 'lpc':
         df = LPC_tracking(x, fs, preemph = preemph, 
-                          f0_range=f0_range, order=order, verbose=verbose)
+                          f0_range=f0_range, order=order, verbose=verbose, scale=scale)
     else: 
         df = IFC_tracking(x, fs, preemph = preemph, 
-                          f0_range=f0_range, speaker=speaker,verbose=verbose)
+                          f0_range=f0_range, speaker=speaker,verbose=verbose, scale=scale)
 
     return df
 

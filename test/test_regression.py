@@ -13,6 +13,9 @@ import warnings
 import numpy as np
 import pandas as pd
 import pytest
+import re
+
+pytestmark = pytest.mark.filterwarnings("ignore:track_formants:FutureWarning")  # deprecated, still tested
 
 import phonlab as phon
 from pathlib import Path
@@ -25,6 +28,13 @@ GOLDEN = Path(__file__).parent / "golden"
 # FFT, BLAS and float32 arithmetic differ slightly.  CI saw relative differences of about 1e-4 in
 # sine_synth, compute_cepstrogram, nasality and TVLP_formants, so allow 10x that.
 RTOL, ATOL = 1e-3, 1e-6
+# Cases that need a looser (rtol, atol) than the default, for values that are near zero or are sensitive to
+# rounding.  The differences that CI saw are in parentheses.
+TOLERANCES = {
+    "sine_synth": (RTOL, 5e-5),       # waveform samples near zero (1.3e-5)
+    "cepstral_smooth": (RTOL, 2e-5),  # cepstral values near zero (3.8e-6)
+    "RLPC_formants": (RTOL, 1e-3),    # LPC coefficients after the iterative reweighting (2.6e-4)
+}
 MAX_STORED = 2000
 SR_NYQ = 6000  # Nyquist frequency of the 12 kHz formant analyses
 
@@ -168,12 +178,13 @@ def test_golden(name, request):
         expected = {k: g[k] for k in g.files}
 
     assert set(result) == set(expected), "output structure changed"
+    rtol, atol = TOLERANCES.get(name, (RTOL, ATOL))
     for k, exp in expected.items():
         got = result[k]
         assert got.shape == exp.shape, f"{k}: shape {got.shape} != {exp.shape}"
         if exp.dtype.kind in "fiu" and got.dtype.kind in "fiu":
             np.testing.assert_allclose(
-                got.astype(float), exp.astype(float), rtol=RTOL, atol=ATOL,
+                got.astype(float), exp.astype(float), rtol=rtol, atol=atol,
                 equal_nan=True, err_msg=k)
         else:
             assert (got == exp).all(), f"{k} differs"
@@ -208,7 +219,7 @@ def test_lpc_formants_matches_track_formants_golden(monkeypatch):
     x, fs = _clip()
     df = phon.LPC_formants(x, fs, preemph=1.0, length=0.02, verbose=False)
     with np.load(GOLDEN / "track_formants_lpc.npz", allow_pickle=True) as g:
-        fcols = [c[2:] for c in g.files if c[2:] in ("F1", "F2", "F3", "F4")]
+        fcols = sorted((c[2:] for c in g.files if re.fullmatch(r"r\.F\d+", c)), key=lambda c: int(c[1:]))
         assert list(df.columns) == ["sec"] + fcols + [f"BW{i}" for i in range(1, len(fcols)+1)]
         np.testing.assert_allclose(df["sec"].to_numpy(), g["r.sec"], rtol=RTOL, atol=ATOL)
         old = np.column_stack([g[f"r.{c}"] for c in fcols])

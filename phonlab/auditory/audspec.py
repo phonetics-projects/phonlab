@@ -5,7 +5,6 @@ from scipy.fft import rfft
 import scipy.stats as stats
 from ..utils.prep_audio_ import prep_audio
 import warnings
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, step_samples
 
 class Audspec(object):
@@ -193,7 +192,7 @@ class Audspec(object):
 
 
 
-    def make_zgram(self, x, fs, target_fs=16000, preemph = 0, **kwargs):
+    def make_zgram(self, x, fs, target_fs=16000, preemph = 0, scale=True, **kwargs):
         '''Make an auditory spectrogram by creating an acoustic spectrogram and then applying critical-band filters to it, using the filter shapes described by Patterson (1976).  The function creates the auditory spectrogram and stores it in `self.zgram`.
 
 Parameters
@@ -208,6 +207,9 @@ fs : int, default = 16000
 preemp : float, default = 1.0
     The amount of preemphasis to apply before filtering.
 
+scale : bool, float or None, default = True
+    Passed to `prep_audio()`. When a long recording is processed in chunks, scale the whole recording once with `prep_audio(scale=True)` and pass `scale=None` for every chunk.
+
 **kwargs: dict, optional
     Keyword arguments to be passed to scipy.fft.rfft() 
 
@@ -221,7 +223,7 @@ R. D. Patterson (1976) Auditory filter shapes derived with noise stimuli. `J. Ac
         x, fs = prep_audio(x, fs = fs, 
                            target_fs = self.fs, 
                            preemph = preemph,
-                           scale=True)
+                           scale=scale)
         
         (sgram, self.time_axis) = self._make_sgram(x, kwargs)
         self.sgram = sgram + self.loud
@@ -355,15 +357,6 @@ R. D. Patterson (1976) Auditory filter shapes derived with noise stimuli. `J. Ac
             **{'custom_vars': list(kwargs.keys())}
         )
     
-    @property
-    def step_size(self):
-        """Deprecated alias of `step`."""
-        warnings.warn("Audspec.step_size has been renamed Audspec.step. The name 'step_size' still works "
-                      "for now, but is deprecated and will be removed in a future release.",
-                      DeprecationWarning, stacklevel=2)
-        return self.step
-
-    @renamed_kwargs(step_size='step')
     @positive_step
     def __init__(self, fs=16000, step=0.03):
         float_t=np.float32

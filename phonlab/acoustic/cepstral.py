@@ -6,10 +6,8 @@ from scipy import fft
 from pandas import DataFrame
 from scipy.signal import windows
 from scipy.ndimage import gaussian_filter1d
-from ..utils.deprecation import renamed_kwargs
 from ..utils.validate import positive_step, step_samples
 
-@renamed_kwargs(s='step', l='length')
 @positive_step
 def compute_cepstrogram(x,fs, dBscale=True, length= 0.04, step=0.005):
     '''Compute a `cepstrogram` of an audio signal.  Cepstral analysis was introduced by Bogert et al. (1963).  
@@ -74,9 +72,8 @@ References
 
     return(quef, ts, Ceps)
 
-@renamed_kwargs(s='step', l='length')
 @positive_step
-def CPP(x,fs, target_fs = 16000, smooth=2, norm=True, dBscale=True, f0_range = [60,400], length= 0.04, step=0.005):
+def CPP(x,fs, target_fs = 16000, smooth=2, norm=True, dBscale=True, f0_range = [60,400], length= 0.04, step=0.005, scale=True):
     '''Measure Cepstral Peak Prominence - an acoustic measure that has been shown to be highly correlated with 
 perceived breathy vocal quality (Hillenbrand & Houde, 1996).  This implementation drew inspiration and ideas from 
 John Kane's cpp() matlab function in the `covarep` repository.
@@ -104,6 +101,8 @@ Parameters
         Step size, of hops between analysis windows. The default is 5 milliseconds.  If `smooth` is non-zero the 
         `step` is ignored, and the step is 0.002 (2 milliseconds): the smoothing in time is only valid with the
         finer time resolution.
+    scale : bool, float or None, default = True
+        Passed to `prep_audio()`.  When a long recording is processed in chunks, scale the whole recording once with `prep_audio(scale=True)` and pass `scale=None` for every chunk.
 
 Returns
 =======
@@ -158,30 +157,18 @@ This example plots the cepstral peak prominence in a recording of "the Soviet Un
 
     '''
     y,fs = prep_audio(x, fs, target_fs=target_fs, 
-                      preemph=0.0, verbose=False)  # resample to 16kHz
+                      preemph=0.0, scale=scale, verbose=False)  # resample to 16kHz
 
     if smooth: step = 0.002  # faster framerate if smoothed
 
     quef, sec, Sxx = compute_cepstrogram(y, fs, dBscale, length, step)
     
     if smooth:
-        # Equivalent to gaussian_filter(Sxx, sigma=smooth, truncate=3), but ~20% faster: Sxx has
-        # far more frames than quefrency bins, and gaussian_filter's fixed axis order runs its
-        # expensive large-axis pass over that axis while it has a large stride (each step jumps
-        # a full row), which is slow regardless of array size. Filtering the small, already
-        # -contiguous quefrency axis first, then transposing so the large axis is contiguous for
-        # its own pass, keeps both 1D passes on a contiguous axis. A Gaussian filter is
-        # separable, so pass order doesn't change the result (beyond float32 rounding noise).
         Sxx = gaussian_filter1d(Sxx, sigma=smooth, truncate=3, axis=1)
         Sxx = np.ascontiguousarray(Sxx.T)
         Sxx = gaussian_filter1d(Sxx, sigma=smooth, truncate=3, axis=1)
         Sxx = Sxx.T
 
-    # NaN can still reach here (e.g. prep_audio's peak-normalization divides by zero on a fully
-    # silent signal), but +-inf can't any more now that compute_cepstrogram() clamps away from
-    # zero before every log -- so check only for NaN, and skip the write entirely on the (usual)
-    # case where there isn't one, instead of np.nan_to_num()'s unconditional full-array copy
-    # plus separate isnan/isposinf/isneginf passes.
     nan_mask = np.isnan(Sxx)
     if nan_mask.any():
         Sxx[nan_mask] = 0.0
@@ -269,20 +256,13 @@ axis, the smoothed spectra and the cepstra (freqE, Exx, Cxx), as documented for 
     Cxx = fft.irfft(Sxx, axis=0, workers=-1)   # cepstrogram, all frames in one batched call spread over all cores
     nbins = Cxx.shape[0]
     nl = _lift_samples(lift, fs, nbins)         # lift value in samples (from seconds)
-    # Lifter: keep only quefrencies shorter than `lift`, and return to the frequency axis.  The mirrored
-    # cepstrum has 2*nbins-1 points, so bin k of the smoothed spectrum is at angle 2 pi k/(2 nbins-1).
-    # Because only `lift` coefficients survive, this is evaluated directly (see _lifter_envelope()).
     Exx = _lifter_envelope(Cxx[:nl + 1], 2*np.pi*np.arange(nbins)/(2*nbins - 1))
-    # Bin k of the smoothed spectrum is at the angle 2 pi k/(2 nbins-1) (see above), which is the frequency
-    # k*fs/(2 nbins-1).  (The first bin is at 0 Hz and the last one just below the Nyquist frequency.  Before 0.2.0
-    # the axis was shifted up by one bin, (k+1)*fs/(2 nbins), so it was off by up to 1 Hz.)
     freqE = np.arange(nbins)*fs/(2*nbins - 1)                                      # frequency axis
     return freqE, Exx, Cxx
 
 
-@renamed_kwargs(s='step', l='length', preemphasis='preemph')
 @positive_step
-def cepstral_smooth(x, fs, tf=5000, step=0.005, length=0.04, preemph=0.0, lift=0.003):
+def cepstral_smooth(x, fs, tf=5000, step=0.005, length=0.04, preemph=0.0, lift=0.003, scale=True):
     '''Smooth spectra by cepstral 'liftering' to remove the periodic source, leaving only the overall spectral envelope shape. 
 The implementation here borrows heavily from Seonju Kim's repository (https://github.com/hwang9u/pyceps).  
 
@@ -304,6 +284,8 @@ Parameters
         removed from the signal.  The default value of 3 ms means that cepstral components lower than 333Hz will be
         removed.  Smaller values of this parameter lead to more smoothing, and larger values lead to less spectral 
         smoothing.
+    scale : bool, float or None, default = True
+        Passed to `prep_audio()`. When a long recording is processed in chunks, scale the whole recording once with `prep_audio(scale=True)` and pass `scale=None` for every chunk.
 
 Returns
 =======
@@ -359,7 +341,7 @@ References
     target_fs = int(tf*2)
     
     x,fs = prep_audio(x, fs, target_fs=target_fs, 
-                      preemph=preemph, verbose=False) 
+                      preemph=preemph, scale=scale, verbose=False) 
 
     ts,freqS,Sxx = compute_sgram(x,fs,length,step)
                               

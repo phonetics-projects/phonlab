@@ -5,6 +5,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+pytestmark = pytest.mark.filterwarnings("ignore:track_formants:FutureWarning")  # deprecated, still tested
+
 import phonlab as phon
 from pathlib import Path
 
@@ -127,6 +129,12 @@ def test_formant_trackers_find_known_formants():
     mid = df.iloc[len(df) // 4: -len(df) // 4]
     assert mid["F1"].median() == pytest.approx(700, rel=0.1)
     assert mid["F2"].median() == pytest.approx(1200, rel=0.1)
+
+
+def test_track_formants_is_deprecated():
+    x, fs = _vowelish()
+    with pytest.warns(FutureWarning, match=r"removed in phonlab 0\.4\.0\. Use IFC_formants\(\), LPC_formants\(\) or RLPC_formants\(\)"):
+        phon.track_formants(x, fs, verbose=False)
 
 
 def test_track_formants_rejects_unknown_method():

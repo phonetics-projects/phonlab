@@ -29,6 +29,105 @@ documentation stays on Read the Docs, e.g. https://phonlab.readthedocs.io/en/v0.
 The docs for the newest release are at https://phonlab.readthedocs.io/en/stable/ .
 
 
+0.3.0 (2026-12-20)
+------------------
+
+Breaking changes
+~~~~~~~~~~~~~~~~
+
+* **prep_audio() scales by the peak in voiced speech by default** (``peak="voiced"``; it was the largest sample).
+  Every function that scales its audio with ``prep_audio()`` is affected.  Results change where the loudest sample
+  is not in voiced speech, for example a click or a burst of noise.  If no voiced peak is found (no voicing, or
+  less than 0.3 s of audio) the largest sample is used, as before (with a warning if ``verbose=True``).  Pass
+  ``peak="absolute"`` to ``prep_audio()`` for the old scaling.
+* **The old names of renamed parameters no longer work.**  ``s``, ``l``, ``w``, ``hop_dur``, ``step_sec``,
+  ``step_size``, ``frame_duration_sec``, ``pre`` and ``preemphasis`` were accepted by keyword with a
+  ``DeprecationWarning``.  Use ``step``, ``length`` and ``preemph``.  ``Audspec.step_size`` is also removed:
+  use ``Audspec.step``.
+* **choose_order() chooses the LPC order in a new way, and has no ``base`` argument.**
+  **It now returns only the order**, not ``(order, time)``: use ``order = choose_order(x, fs)``.  It adds up the BIC of up to
+  10 frames (the ``n_frames`` argument) at the highest peaks of the amplitude envelope, at least 0.1 s apart, so that
+  several vowels are sampled and not just the loudest one.  The penalty for the number of coefficients is 2.5 times
+  the usual BIC penalty, and the order returned is 2 more than the one with the lowest sum (but not more than the
+  highest order tested).  Frames are only taken within 25 dB of the maximum of the envelope; a short recording that
+  has fewer separate peaks gets its extra frames from the highest parts of the envelope, overlapping by up to half a
+  frame.  In audio longer than 60 s the frames are looked for in six 10 s stretches spread through the signal, so
+  the time it takes does not grow with the length of the recording.  The first ``order`` samples of each residual,
+  which depend on samples before the frame, are no longer used.  Results change for every function that chooses the
+  order itself (``order=-1``): ``LPC_formants()``, ``RLPC_formants()``, ``TVLP_formants()``, ``nasality()`` and
+  ``track_formants()``.  The ``base='coef'`` method (the first LPC coefficient) was removed, and so was the ``base``
+  argument of ``RLPC_formants()``; the parameters after it moved up one place.  The new ``robust=True`` argument
+  down-weights the large samples of the residual (the glottal pulses) when the BIC is calculated.
+* **``amplitude_envelope()`` keeps the sampling rate of its input by default** (``target_fs=None``); it was
+  22050 Hz.  Pass ``target_fs=22050`` for the old output.
+* **``DPPT_formants()`` and ``h2h1()`` no longer take some of the arguments added during this development
+  cycle** (``scale`` and ``fix_polarity`` for ``DPPT_formants()``, ``scale`` for ``h2h1()``).  ``burst()`` does
+  not rescale the audio it is given.
+
+Deprecated
+~~~~~~~~~~
+
+* **track_formants() is deprecated and will be removed in 0.4.0.**  It gives a ``FutureWarning``.  Use
+  ``LPC_formants()``, ``IFC_formants()`` or ``RLPC_formants()`` instead.  ``track_formants(x, fs)`` is
+  ``LPC_formants(x, fs, preemph=1.0)``, and ``track_formants(x, fs, method='ifc')`` is
+  ``IFC_formants(x, fs, preemph=1.0)``.  The new functions do not return the ``rms``, ``f0`` and ``c``
+  columns: use ``get_rms()`` and ``get_f0()``.
+* **gci_sedreams() now gives a** ``FutureWarning`` **instead of a** ``DeprecationWarning`` **(which Python hides
+  unless the code that calls it is in the main script).**  Use ``gci()``.
+
+Added
+~~~~~
+
+* **A ``scale`` parameter for functions that call ``prep_audio()``.**  The default, ``scale=True``, is the
+  same as before (the audio is peak-normalized to -1 dBFS before analysis, so results do not depend on the
+  level of the input).  Pass ``scale=None`` to analyze the audio at the level it already has.  This is for
+  processing a long recording in chunks: scale the whole recording once with ``prep_audio()``, then pass
+  ``scale=None`` for every chunk, so that level-dependent measurements (the ``rms`` column of ``get_f0()`` and
+  the other f0 trackers, ``CPP()``, ``VAD()``, ``HNR()``, ``mfcc()`` ``c0``, ``sgram()`` dB levels, and so on)
+  do not change from chunk to chunk.  The parameter is on ``get_f0()``, ``get_f0_srh()``, ``get_f0_shs()``,
+  ``get_f0_acd()``, ``HNR()``, ``CPP()``, ``cepstral_smooth()``, ``VAD()``, ``amplitude_envelope()``,
+  ``LPC_formants()``, ``IFC_formants()``, ``RLPC_formants()``, ``TVLP_formants()``, ``DPPT_formants()``,
+  ``track_formants()``, ``nasality()``, ``nasalance()``, ``h2h1()``, ``burst()``, ``lpcresidual()``, ``gci()``,
+  ``sgram()``, ``Audspec.make_zgram()``, ``mfcc()``, ``vocode()`` and ``sine_synth()``.  It is passed on to every
+  inner call of ``prep_audio()``, ``amplitude_envelope()``, ``VAD()`` and ``lpcresidual()``.  (In ``sgram()`` a string
+  ``scale`` still goes to ``compute_mt_sgram()`` for ``type='multitaper'``.)  Some results still depend on the
+  chunk for other reasons: the LPC order chosen by ``choose_order()`` when ``order=-1`` (pass ``order``), and
+  the adaptive f0 range of ``get_f0_srh()``.
+* **A ``fix_polarity`` parameter** (default ``True``, as before) on ``lpcresidual()``, ``gci()``,
+  ``RLPC_formants()``, ``DPPT_formants()``, ``HNR()`` and ``TVLP_formants()``, and on ``get_f0_srh()`` and
+  ``nasality()``, which pass it on.  The polarity heuristic decides from the audio it is given, so different
+  chunks of one recording can be inverted differently.  To analyze in chunks, set the polarity of the whole
+  recording once with ``prep_audio(..., fix_polarity=True)`` and pass ``fix_polarity=False`` for the chunks.
+  With ``scale=None``, ``fix_polarity=False`` and ``normalize=False``, ``lpcresidual()`` of chunks is identical
+  to ``lpcresidual()`` of the whole recording, and ``gci()`` finds the same instants.
+* **A ``normalize`` parameter on** ``gci()`` (default ``True``, as before), passed to ``lpcresidual()``.  With
+  ``normalize=False`` the residual keeps its level, so ``soe`` is in the units of the (scaled) audio and
+  ``cthresh`` is in those units too, instead of being relative to the largest peak in the audio that was passed in.
+  With ``scale=None``, ``fix_polarity=False`` and ``normalize=False``, ``soe`` for chunks of a recording matches
+  ``soe`` for the whole recording.  ``gci()`` also now chooses the residual peaks that set its estimate of
+  where the instants fall within each cycle relative to the largest peak (30%), which is what the default
+  ``normalize=True`` did before, so the results with the defaults are unchanged.
+* **A ``ratioGCI`` parameter on** ``gci()``: where each glottal closure instant is expected to fall in its cycle of
+  the mean based signal (0 to 1).  By default it is estimated from the audio, as before, and the value that was
+  used is now given in ``df.attrs['ratioGCI']``.  When a recording is analyzed in chunks, estimate it once and
+  pass it for every chunk, so that the chunks find the same instants as the whole recording (without it,
+  chunks shorter than about 30 s can shift some instants by a few samples).
+* **A ``peak`` parameter on** ``prep_audio()``: ``peak="absolute"`` scales by the largest
+  sample, and ``peak="voiced"`` (the default, see Breaking changes) scales by the largest sample that occurs in voiced speech, so that a click, a pop
+  or a short burst of noise does not set the level of the whole recording.  The loudest peaks are tried in order,
+  and each is accepted if ``VAD()`` finds at least 40 ms of sustained voicing around it.  The artifact is then
+  left above the target level (and above full scale, which ``outtype="int"`` clips).  If no voiced peak is
+  found the absolute peak is used, and with ``verbose=True`` a warning is issued.  Sustained noise that ``VAD()`` scores as voiced is
+  not rejected.  Use it once on the whole recording before it is cut into chunks.
+
+Fixed
+~~~~~
+
+* **TVLP_formants() no longer reports a formant at the Nyquist frequency.**  A real root of the LPC polynomial
+  is not a resonance, but it could appear as a formant just below ``tf`` Hz (on some computers and not others).
+  Such values are now NaN, as in ``LPC_formants()`` and ``RLPC_formants()``.
+
+
 0.1.0 (2026-11-09)
 ------------------
 
@@ -75,7 +174,7 @@ Deprecated
   analysis frame is always called** ``length``, **both in seconds.**  The functions had
   used ``s``, ``step_sec``, ``step_size`` and ``hop_dur`` for the step, and ``l``, ``w``
   and ``frame_duration_sec`` for the length.  The old names still work by keyword, but
-  give a ``DeprecationWarning``, and will be removed in a later release.  Positional
+  give a ``DeprecationWarning``, and were removed in 0.3.0.  Positional
   calls are not affected, because the order of the parameters did not change.  The
   results are the same.
 

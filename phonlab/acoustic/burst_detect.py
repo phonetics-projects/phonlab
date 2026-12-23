@@ -7,6 +7,12 @@ def burst (x, fs, start, end):
     
 This function takes an array of waveform samples and returns the location in time of the most prominent stop release burst in a segment of audio indicated by the `start` and `end` parameters.  Generally, `start` and `end` are taken from a TextGrid and define a short (50ms to 150ms) segment that has been labeled as containing a consonant of interest (a stop, fricative or nasal for example). In addition to the time of the strongest burst in the time-span, a burst strength score is also returned.
 
+The algorithm was trained with audio conditioned with this call:
+    x,fs = phon.prep_audio(x,fs,target_fs=16000, fix_polarity=True)
+
+The overall level of the audio does not matter, because relative amplitudes are taken inside the function.
+
+
 The algorithm looks at sudden peaks in the acoustic waveform that correspond to a large change 
 in the mel frequency spectrum (a sudden increase in spectral energy) and scores each candidate with
 a linear discriminant formula that was trained on TIMIT stop release bursts. The time and score of the winning candidate is 
@@ -19,14 +25,13 @@ x : ndarray
       a one-dimensional array of waveform samples
 
 fs : number
-      the sampling frequency of the audio in **x**.  The algorithm was trained on speech sampled at 16000 Hz, and will work best if you resample to 16000 with `phon.prep_audio()` before calling this function.  See the example.
+      the sampling frequency of the audio in **x**.  The algorithm was trained on speech sampled at 16000 Hz and will resample your audio to that rate.  See the example, and be sure to use "fix_polarity=True" in prep_audio()
 
 start :   float
       the time in seconds at the start of the waveform chunk in x
 
 end :   float
       the time in seconds at the end of the waveform chunk in x
-
 
 
 Returns
@@ -46,12 +51,13 @@ In this example we open a sound file with `phon.loadsig()`, prepare it for the b
 .. code-block:: Python
 
      x,fs = phon.loadsig("sf3_cln.wav", chansel=[0])
-     x,fs = phon.prep_audio(x,fs, target_fs=16000, preemph=0.94) 
+     x,fs = phon.prep_audio(x,fs,target_fs=16000, fix_polarity=True)
     
      t1 = 1.5
      t2 = 2
     
      b_time, b_score = phon.burst(x,fs,t1,t2)  # find a stop burst in the span from t1 to t2
+    
     
      ax1,f,t,Sxx = phon.sgram(x,fs,start=t1, end=t2)
      ax1.axvline(b_time,color="red")
@@ -64,7 +70,8 @@ In this example we open a sound file with `phon.loadsig()`, prepare it for the b
    Marking the burst found by `phon.burst()`
 
 """
-    y,fs = prep_audio(x, fs, target_fs=16000, scale=True,
+    # level is not changed: relative amplitudes are used inside this function
+    y,fs = prep_audio(x, fs, target_fs=16000, scale=False,
                       preemph=0.0, verbose=False)  # resample to 16kHz
     
     n_fft = 1024
