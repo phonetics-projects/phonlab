@@ -98,7 +98,6 @@ def test_TVLP_formants_lengthens_a_frame_that_has_fewer_than_two_pulses():
     import warnings
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
-        warnings.filterwarnings("ignore", "Prep Audio: no peak in voiced speech")   # a sawtooth is not speech
         phon.TVLP_formants(x, 8000, length=0.05, qcp=False, **kw)    # no pitch synchronous analysis: no pulses needed
 
 

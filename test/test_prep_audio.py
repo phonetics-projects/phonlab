@@ -200,7 +200,7 @@ def test_peak_voiced_falls_back_to_the_overall_peak_with_a_warning():
     x = 1e-4 * np.random.default_rng(0).standard_normal(16000)   # one second of quiet noise with some clicks in it
     x[[2000, 6000, 9000, 13000]] = [1.0, -0.8, 0.6, 0.9]
     with pytest.warns(UserWarning, match="voiced"):
-        y, _ = prep_audio(x, 16000, target_fs=None, add_tiny_noise=False, peak="voiced")
+        y, _ = prep_audio(x, 16000, target_fs=None, add_tiny_noise=False, peak="voiced", verbose=True)
     ref, _ = prep_audio(x, 16000, target_fs=None, add_tiny_noise=False, peak="absolute")
     np.testing.assert_allclose(y, ref)
 
@@ -208,7 +208,7 @@ def test_peak_voiced_falls_back_to_the_overall_peak_with_a_warning():
 def test_peak_voiced_short_audio_falls_back_with_a_warning():
     x = np.random.default_rng(0).standard_normal(1600)   # 0.1 s
     with pytest.warns(UserWarning, match="voiced"):
-        y, _ = prep_audio(x, 16000, target_fs=None, peak="voiced")
+        y, _ = prep_audio(x, 16000, target_fs=None, peak="voiced", verbose=True)
     assert np.max(np.abs(y)) == pytest.approx(DEFAULT_PEAK)
 
 
@@ -245,3 +245,11 @@ def test_the_voiced_peak_search_does_not_use_up_random_numbers():
     after = np.random.rand()
     np.random.seed(0)
     assert np.random.rand() == after
+
+
+def test_peak_voiced_falls_back_silently_unless_verbose():
+    x = np.random.default_rng(0).standard_normal(1600)   # 0.1 s
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        y, _ = prep_audio(x, 16000, target_fs=None)
+    assert np.max(np.abs(y)) == pytest.approx(DEFAULT_PEAK)

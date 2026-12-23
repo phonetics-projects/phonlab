@@ -38,7 +38,7 @@ Breaking changes
 * **prep_audio() scales by the peak in voiced speech by default** (``peak="voiced"``; it was the largest sample).
   Every function that scales its audio with ``prep_audio()`` is affected.  Results change where the loudest sample
   is not in voiced speech, for example a click or a burst of noise.  If no voiced peak is found (no voicing, or
-  less than 0.3 s of audio) a warning is issued and the largest sample is used, as before.  Pass
+  less than 0.3 s of audio) the largest sample is used, as before (with a warning if ``verbose=True``).  Pass
   ``peak="absolute"`` to ``prep_audio()`` for the old scaling.
 * **The old names of renamed parameters no longer work.**  ``s``, ``l``, ``w``, ``hop_dur``, ``step_sec``,
   ``step_size``, ``frame_duration_sec``, ``pre`` and ``preemphasis`` were accepted by keyword with a
@@ -117,7 +117,7 @@ Added
   or a short burst of noise does not set the level of the whole recording.  The loudest peaks are tried in order,
   and each is accepted if ``VAD()`` finds at least 40 ms of sustained voicing around it.  The artifact is then
   left above the target level (and above full scale, which ``outtype="int"`` clips).  If no voiced peak is
-  found a warning is issued and the absolute peak is used.  Sustained noise that ``VAD()`` scores as voiced is
+  found the absolute peak is used, and with ``verbose=True`` a warning is issued.  Sustained noise that ``VAD()`` scores as voiced is
   not rejected.  Use it once on the whole recording before it is cut into chunks.
 
 
