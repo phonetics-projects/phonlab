@@ -35,6 +35,11 @@ The docs for the newest release are at https://phonlab.readthedocs.io/en/stable/
 Breaking changes
 ~~~~~~~~~~~~~~~~
 
+* **DPPT_formants() gives different formants.**  The search in every frame now starts from the same analysis
+  radius (1.10) and only lowers it; it started from the average radius of the earlier frames.  Against the hand-corrected VTR
+  formant tracks the mean error of F1-F3 in vowels falls from 15.7% to 13.2% (training files) and from 16.6% to
+  14.1% (test files), but most frames change.  A frame no longer depends on the frames before it, so audio that
+  is analyzed in chunks gives the same results as the whole recording.  It is about 10% slower.
 * **prep_audio() scales by the peak in voiced speech by default** (``peak="voiced"``; it was the largest sample).
   Every function that scales its audio with ``prep_audio()`` is affected.  Results change where the loudest sample
   is not in voiced speech, for example a click or a burst of noise.  If no voiced peak is found (no voicing, or

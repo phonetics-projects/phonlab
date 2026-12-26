@@ -152,17 +152,18 @@ def DPPT_formants(x,fs, preemph=0, length=0.03, step=0.01, deltaF=1100, n=6):
     # calculate the zero-phase spectrogram
     zero_phase = np.real(fft.ifft(np.abs(fft.fft(np.diff(w*frames,append=0),NFFT))))
 
-    Rfix = meanR = 1.12
-    Rlist = np.array([])  # history of found R values
+    # The radius of the analysis circle that the search starts from in every frame.  A frame does not depend on
+    # the frames before it, so audio that is analyzed in chunks gives the same formants.
+    Rstart = 1.10
 
     ts = (np.array(range(nb)) * hop + half_frame)/fs
     formants = np.ones((nb,numFormants))*np.nan   # fill with NaN
 
     for kk in range(nb):
         numPeaks = 0
-        R = meanR  # using past values of R seems to speed up processing dramatically
-        # -- adjust R:  the radius of the analysis circle in Z plane -----
-        while (numPeaks!=numFormants and R>1.01 and R<1.25):  
+        R = Rstart
+        # -- lower R, the radius of the analysis circle in the Z plane, until there are enough peaks -----
+        while (numPeaks<numFormants and R>1.01):
             expEnv = np.exp(np.log(1/R)*n_list)  # consider precomputing these and use table look up here
             fourierTrans = fft.fft(zero_phase[kk]*expEnv,fsLR)
             angFFT = np.angle(fourierTrans[1:viewRange])
@@ -170,21 +171,11 @@ def DPPT_formants(x,fs, preemph=0, length=0.03, step=0.01, deltaF=1100, n=6):
 
             peakIndex = formantPeakPick(chirpGroupDelay,n)
             numPeaks = len(peakIndex)
-            if numPeaks>numFormants and R>=Rfix:
-                peakIndex = peakIndex[0:numFormants]
-                R += 0.01
-            elif numPeaks<numFormants and R<=Rfix:
-                peakIndex = np.append(peakIndex,np.zeros(numFormants-len(peakIndex)))
-                R -= 0.01
-            else:
-                break
+            R -= 0.01
         if numPeaks>numFormants:
             peakIndex = peakIndex[0:numFormants]
         elif numPeaks<numFormants:
             peakIndex = np.append(peakIndex,np.zeros(numFormants-len(peakIndex)))
-        Rlist = np.append(Rlist,R)
-        meanR = np.mean(Rlist)  # use past values in future frames
-        #print(f"{kk}, {ts[kk]}, {meanR:0.3f},{peakIndex*fs/fsLR}")
         formants[kk,:] = peakIndex
 
     formants = formants*fs/fsLR
