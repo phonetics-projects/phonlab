@@ -35,6 +35,15 @@ The docs for the newest release are at https://phonlab.readthedocs.io/en/stable/
 Breaking changes
 ~~~~~~~~~~~~~~~~
 
+* **gci() estimates f0median when it is not given.**  The default was 170 Hz; it is now the median f0 of the voiced
+  frames found by ``VAD()`` (170 Hz if there is less than 0.2 s of voicing), so results change for calls without
+  ``f0median``.  Against EGG recordings of 10 speakers, leaving it at 170 Hz missed about 1 cycle in 10; with a
+  measured value about 1 in 100.  The value used is in ``df.attrs['f0median']``.  Pass it for every chunk when a
+  recording is analyzed in chunks.
+* **TVLP_formants() estimates f0median when it is not given**, as ``gci()`` does, where the default was 200 Hz.
+  The value is also the default ``min_freq``, so results change for calls without ``f0median``.  On the VTR
+  database the mean relative error of F1-F3 in vowels went from 9.5% to 9.2%.  The value used is in
+  ``df.attrs['f0median']``; pass it for every chunk when a recording is analyzed in chunks.
 * **DPPT_formants() gives different formants.**  The search in every frame now starts from the same analysis
   radius (1.10) and only lowers it; it started from the average radius of the earlier frames.  Against the hand-corrected VTR
   formant tracks the mean error of F1-F3 in vowels falls from 15.7% to 13.2% (training files) and from 16.6% to
@@ -144,7 +153,7 @@ Breaking changes
   ``DeprecationWarning``.
 * **TVLP_formants() makes sure that a frame holds two glottal pulses.**  With ``qcp=True`` (the default) a
   ``length`` shorter than two periods of ``f0median`` (``2/f0median`` seconds) now gives a warning, and
-  ``length`` is set to ``2/f0median``.  Nothing changes with the defaults (``length=0.1``, ``f0median=200``).
+  ``length`` is set to ``2/f0median``.  Nothing changes with the default ``length=0.1``.
 * **A ``step`` of zero or less is now an error in every function that has one.**  ``step``
   (formerly ``s``) must be a positive number of seconds, and a ``ValueError`` is raised for
   zero, a negative number, NaN or a value that is not a number.  Before, ``sgram()`` quietly

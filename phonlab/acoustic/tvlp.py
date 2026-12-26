@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 from numba import jit, prange
 from ..utils.prep_audio_ import prep_audio
-from ..acoustic.gci import gci
+from ..acoustic.gci import gci, _estimate_f0median
 from ..acoustic.choose_order_ import choose_order
 from ..utils.validate import positive_step, step_samples
 
@@ -628,7 +628,7 @@ def tvlp_warmup_numba(verbose=True):
 
 @positive_step
 def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3, 
-                  norm='l2', qcp=True, step=0.01, nformants=4, f0median=200, preemph=0.95,
+                  norm='l2', qcp=True, step=0.01, nformants=4, f0median=None, preemph=0.95,
                   min_freq=None, max_bandwidth=800, use_parallel=False, verbose=False, scale=True, fix_polarity=True):
     """
     This formant tracking function implements the time-varying, pitch synchronous, method that was described by Gowda et al. (2020).  The most important innovation of this method is that it smooths the Linear Prediction coefficients over time, providing a continuity constraint at the level of the LP coefficients. The second most important feature of the method is that (like Robust LPC) the method can optionally weight the audio samples pitch synchronously so the LP coefficients are calculated from the glottal closed phase where the assumptions of LPC analysis are better met.  The third innovation, which also seems to be both the most computationally costly and least important for good formant tracking, is that the LP coefficients can be calculated minimizing the L1 (city-block) norm rather than the default L2 norm (Euclidean distance).  The L1 norm is much slower than the L2 norm and results in almost no change in the derived formant frequencies.   
@@ -658,8 +658,8 @@ def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3,
         Time interval between formant measurements in seconds. Formants are taken from the middle of each interval
     nformants : int, default=4
         Number of formants to extract
-    f0median : float, default=200.0
-        This is an estimate of the median F0 value to expect in the signal being analyzed.  This parameter is used in the pitch synchronous method (i.e. when `qcp` is **True**) to guide the algorithm's expectation for finding glottal closure intervals.  It is important to get this approximately correct. Unless **min_freq** is given, it is also the lowest frequency that will be reported as a formant.
+    f0median : float, default=None
+        This is an estimate of the median F0 value to expect in the signal being analyzed.  By default (`None`) it is estimated from **x** as `gci()` does it: the median f0 of the frames that `VAD()` finds to be voiced, or 170 Hz if it finds less than 0.2 s of voicing.  The value that was used is given in `df.attrs['f0median']`.  Give it for voices outside the 63-400 Hz range of `VAD()`, and give the same value for every chunk of a long recording.  This parameter is used in the pitch synchronous method (i.e. when `qcp` is **True**) to guide the algorithm's expectation for finding glottal closure intervals.  It is important to get this approximately correct. Unless **min_freq** is given, it is also the lowest frequency that will be reported as a formant.
     preemph : float, default=0.95
         Pre-emphasis factor applied to the signal before analysis (see `phon.prep_audio()`). Use a smaller value, or 0 for no pre-emphasis, when the formants of interest are at very low frequencies, because pre-emphasis attenuates the lowest part of the spectrum.
     min_freq : float, default=None
@@ -693,6 +693,9 @@ def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3,
 
     D. Gowda, R. Kadiri, B. Story, P. Alku (2020) `Time-varying quasi-closed-phase analysis for accurate formant tracking in speech signals.` in IEEE/ACM Transactions on Audio, Speech, and Language Processing, vol. 28, pp. 1901-1914, doi: 10.1109/TASLP.2020.3000037.
     """
+
+    if f0median is None:
+        f0median = _estimate_f0median(x, fs)
 
     if qcp and length < 2.0/f0median:
         # the pitch-synchronous analysis needs at least two glottal pulses in each frame
@@ -809,4 +812,6 @@ def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3,
         print(f"Time range: {df['sec'].min():.4f}s to {df['sec'].max():.4f}s")
         print("=" * 60)
     
+    df.attrs['f0median'] = float(f0median)
+
     return df

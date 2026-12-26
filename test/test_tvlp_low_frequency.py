@@ -1,5 +1,7 @@
 """Tests for choose_order() and TVLP_formants() with low-frequency vocalizations
 (very low F0 and formant frequencies, like elephant rumbles)."""
+import importlib.resources
+import pandas as pd
 import warnings
 
 import numpy as np
@@ -102,3 +104,14 @@ def test_TVLP_formants_min_freq_below_f0median():
     assert shifted[0] == pytest.approx(FORMANTS[1], rel=0.1)
     assert fixed[0] == pytest.approx(FORMANTS[0], rel=0.1)
     assert fixed[1] == pytest.approx(FORMANTS[1], rel=0.1)
+
+
+def test_TVLP_formants_estimates_f0median_when_it_is_not_given():
+    x, fs = phon.loadsig(importlib.resources.files("phonlab") / "data" / "example_audio" / "sf3_cln.wav", chansel=[0])
+    a = phon.TVLP_formants(x, fs)
+    f0 = a.attrs['f0median']
+    assert f0 == pytest.approx(phon.gci(x, fs)[0].attrs['f0median'])
+    # a few frames differ from run to run, because prep_audio() adds a little random noise
+    b = phon.TVLP_formants(x, fs, f0median=f0)
+    close = np.isclose(a.filter(like="F"), b.filter(like="F"), rtol=1e-3, equal_nan=True)
+    assert close.mean() > 0.95

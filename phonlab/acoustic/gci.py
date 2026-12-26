@@ -3,6 +3,10 @@ from scipy.signal import windows, filtfilt, buttord, butter, sosfiltfilt, argrel
 from pandas import DataFrame
 from ..utils.prep_audio_ import prep_audio
 from ..acoustic.lpc_residual import lpcresidual
+from ..acoustic.vad import VAD
+
+DEFAULT_F0MEDIAN = 170   # used when f0median is not given and too little voicing is found in the audio
+MIN_VOICED_FRAMES = 40   # 0.2 s of voiced frames are needed to estimate f0median
 
 
 def get_mbs(x,fs, f0median, width = 1.4):
@@ -40,9 +44,15 @@ def get_mbs(x,fs, f0median, width = 1.4):
 
     return mbs
 
+def _estimate_f0median(y, fs):
+    """The median f0 of the voiced frames of `y`, or DEFAULT_F0MEDIAN if there are fewer than MIN_VOICED_FRAMES."""
+    frames = VAD(y, fs)
+    f0 = frames.f0[frames.voiced & (frames.f0 > 0)]
+    return float(np.median(f0)) if len(f0) >= MIN_VOICED_FRAMES else DEFAULT_F0MEDIAN
+
 # GCI function
 
-def gci(x,fs,f0median=170, target_fs = 16000, order=None, cthresh=0.0, gain='speech', scale=True, fix_polarity=True, normalize=True, ratioGCI=None):
+def gci(x,fs,f0median=None, target_fs = 16000, order=None, cthresh=0.0, gain='speech', scale=True, fix_polarity=True, normalize=True, ratioGCI=None):
     '''Identify glottal closure instants (GCI).  This function is based on the `sedreams` function (the "SEDREAMS" algorithm of Drugman & Dutoit, 2009) 
 that was published as a Matlab function in the COVAREP repository (Degottex et al., 2014).  (It was called `gci_sedreams()` before version 0.2.0.)   The function also returns f0 and vocal jitter 
 based on the derived GCI estimates.  Two parameters are given here which were not a part of the original 
@@ -76,8 +86,8 @@ Parameters
         A one-dimensional array of audio samples
     fs : int
         sampling rate of **x**
-    f0median : float, default = 200
-        The median of the fundamental frequency of voicing in **x**. This value can be estimated by the user, but it is best to measure the median of values given by a pitch tracker. It sets the length of the window used to smooth the signal into the "mean based signal", and (when it is below 100 Hz) the cutoff frequency of the highpass filter applied to the mean based signal, so it must be set appropriately for voices with very low F0.
+    f0median : float, default = None
+        The median of the fundamental frequency of voicing in **x**.  By default (`None`) it is estimated from the audio: the median of the `f0` values that `VAD()` gives for the frames that it finds to be voiced, or 170 Hz if it finds less than 0.2 s of voicing.  The value that was used is given in `df.attrs['f0median']`.  It sets the length of the window used to smooth the signal into the "mean based signal", the order of the LPC analysis, and (when it is below 100 Hz) the cutoff frequency of the highpass filter applied to the mean based signal.  A wrong value loses closure instants.  Give it for voices outside the 63-400 Hz range of `VAD()`, such as elephant rumbles.  When a long recording is analyzed in chunks, give the same value for every chunk (for example `df.attrs['f0median']` of a representative stretch).
     target_fs : int, default=16000
         the sampling rate of the returned residual and mbs waveforms.
     order : int, default = None
@@ -165,6 +175,9 @@ The figure here shows the derived waves used in finding GCIs.  In the top trace,
     y,fs = prep_audio(x,fs,target_fs,preemph=0,
                       fix_polarity=False,
                       scale=scale, verbose=False)
+
+    if f0median is None:
+        f0median = _estimate_f0median(y, fs)
 
     # ========================
     # 1. get the mean based signal and find peaks and valleys in it
@@ -263,6 +276,7 @@ The figure here shows the derived waves used in finding GCIs.  In the top trace,
     
     df = DataFrame({'sec': gci, 'f0':f0, 'jitter':jitter, 'soe':soe, 'shimmer':shimmer})
     df.attrs['ratioGCI'] = float(ratioGCI)  # the value that was used (see the ratioGCI parameter)
+    df.attrs['f0median'] = float(f0median)
     
     return df,mbs,resid
 

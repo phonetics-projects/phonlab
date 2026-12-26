@@ -1,5 +1,6 @@
 """Tests for glottal closure instant (GCI) detection at low F0, and for the
 pre-emphasis parameter of TVLP_formants()."""
+import importlib.resources
 import inspect
 import warnings
 
@@ -171,3 +172,14 @@ def test_gci_chunks_with_the_ratioGCI_of_the_whole_recording_find_the_same_insta
             total += 1
             assert k in wi and s == pytest.approx(wi[k], rel=1e-4)
     assert total > 50
+
+
+def test_gci_estimates_f0median_when_it_is_not_given():
+    x, fs = phon.loadsig(importlib.resources.files("phonlab") / "data" / "example_audio" / "sf3_cln.wav", chansel=[0])
+    df, _, _ = phon.gci(x, fs)
+    f0 = df.attrs['f0median']
+    frames = phon.VAD(x, fs)
+    assert f0 == pytest.approx(np.median(frames.f0[frames.voiced]), rel=0.05)
+    assert phon.gci(x, fs, f0median=150)[0].attrs['f0median'] == 150
+    # too little audio to find 0.2 s of voicing: the fixed value is used
+    assert phon.gci(x[:fs // 10], fs)[0].attrs['f0median'] == 170

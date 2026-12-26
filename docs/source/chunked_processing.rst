@@ -17,6 +17,7 @@ These rules are enough to write chunked code.  The rest of the page explains the
 5. Choose once, for the whole recording, every setting that describes the talker or that a function would
    otherwise estimate from its input, and pass it to every chunk: ``order``, ``f0median``, ``f0_range``,
    ``deltaF``, ``speaker``, ``ratioGCI``.
+   For ``gci()`` that includes ``f0median``.
 6. Add the chunk's start time to ``sec``, and drop the rows that fall in the overlap.
 
 Step by step
@@ -101,8 +102,9 @@ To keep the user interface responsive, run the loop in a background thread or pr
 A setting that is left at a fixed default is the same for every chunk.  Two kinds of setting are not safe:
 
 * **Settings that a function estimates from its input** when you do not give them.  With ``order=-1`` the LPC
-  order is chosen by ``choose_order()``, separately for each chunk.  ``gci()`` estimates ``ratioGCI``.
-* **Settings that you estimate from the audio**, such as ``f0median`` in ``TVLP_formants()`` or ``deltaF`` in
+  order is chosen by ``choose_order()``, separately for each chunk.  ``gci()`` estimates ``f0median`` and
+  ``ratioGCI``, and ``TVLP_formants()`` estimates ``f0median``.
+* **Settings that you estimate from the audio**, such as ``f0median`` or ``deltaF`` in
   ``DPPT_formants()``.  Estimate them once, not once per chunk, or leave them at their defaults.
 
 .. code-block:: python
@@ -114,13 +116,14 @@ A setting that is left at a fixed default is the same for every chunk.  Two kind
     def formants(chunk, fs):
         return phon.LPC_formants(chunk, fs, order=order, scale=None)
 
-    # ratioGCI for gci(): estimate it from the first chunk
+    # f0median and ratioGCI for gci(): estimate them from the first chunk
     start, stop, lo, hi = next(chunk_spans(len(y), fs))
     options = dict(scale=None, fix_polarity=False, normalize=False)
-    ratio = phon.gci(y[start:stop], fs, **options)[0].attrs["ratioGCI"]
+    first = phon.gci(y[start:stop], fs, **options)[0]
+    f0median, ratio = first.attrs["f0median"], first.attrs["ratioGCI"]
 
     def closures(chunk, fs):
-        return phon.gci(chunk, fs, ratioGCI=ratio, **options)[0]
+        return phon.gci(chunk, fs, f0median=f0median, ratioGCI=ratio, **options)[0]
 
 Results that are not a DataFrame
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -246,7 +249,7 @@ different gain, so anything that depends on level jumps at the chunk boundaries.
      - ``scale=None, fix_polarity=False, normalize=False``
      - the residual
    * - ``gci()``
-     - ``scale=None, fix_polarity=False, normalize=False, ratioGCI=...``
+     - ``scale=None, fix_polarity=False, normalize=False, f0median=..., ratioGCI=...``
      - ``soe``
 
 These give frequencies that do not depend on the level, but still pass the options shown, to avoid needless work:
@@ -289,7 +292,7 @@ whole and in 5 second chunks with 0.5 second margins, using the options above.
    * - ``get_f0()``, ``get_f0_acd()``, ``get_rms()``, ``CPP()``, ``HNR()``, ``mfcc()``, ``cepstral_smooth()``,
        ``amplitude_envelope()``, ``compute_cepstrogram()``, ``compute_sgram()``, ``compute_mel_sgram()``,
        ``IFC_formants()``, ``LPC_formants()``, ``RLPC_formants()``, ``DPPT_formants()``, ``lpcresidual()``,
-       ``gci()``, ``TVLP_formants(qcp=False)``
+       ``gci()``, ``TVLP_formants(qcp=False, f0median=...)``
      - the same (within rounding)
    * - ``get_f0_shs()``
      - same ``f0``; ``shr`` differs by up to 0.012 in under 1% of frames
@@ -302,4 +305,4 @@ whole and in 5 second chunks with 0.5 second margins, using the options above.
    * - ``TVLP_formants()`` (default ``qcp=True``)
      - **differs.**  After the first chunk, F2 differed by about 35 Hz in the median frame.  Its ``gci()`` step
        estimates ``ratioGCI`` from each chunk and ``TVLP_formants()`` has no parameter to fix it.  Use
-       ``qcp=False`` if chunked and whole-file results must agree.
+       ``qcp=False``, with one value of ``f0median``, if chunked and whole-file results must agree.
