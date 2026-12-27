@@ -703,6 +703,7 @@ def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3,
                       f"so a frame may have fewer than two glottal pulses.  Using length = {2.0/f0median:.4g} s.", UserWarning, stacklevel=2)
         length = 2.0/f0median
 
+    duration = len(x) / fs  # before prep_audio() pads x to a whole number of frames
     target_fs = tf * 2
     x, fs = prep_audio(x, fs, target_fs = target_fs,
                        scale = scale,
@@ -812,6 +813,7 @@ def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3,
         print(f"Time range: {df['sec'].min():.4f}s to {df['sec'].max():.4f}s")
         print("=" * 60)
     
+    df = df[df['sec'] < duration]  # no rows for the padding
     df.attrs['f0median'] = float(f0median)
 
     return df

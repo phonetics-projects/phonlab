@@ -44,6 +44,8 @@ Breaking changes
   The value is also the default ``min_freq``, so results change for calls without ``f0median``.  On the VTR
   database the mean relative error of F1-F3 in vowels went from 9.5% to 9.2%.  The value used is in
   ``df.attrs['f0median']``; pass it for every chunk when a recording is analyzed in chunks.
+* **TVLP_formants() no longer returns rows past the end of the audio.**  Those rows described the padding of the
+  last analysis frame.
 * **DPPT_formants() gives different formants.**  The search in every frame now starts from the same analysis
   radius (1.10) and only lowers it; it started from the average radius of the earlier frames.  Against the hand-corrected VTR
   formant tracks the mean error of F1-F3 in vowels falls from 15.7% to 13.2% (training files) and from 16.6% to
