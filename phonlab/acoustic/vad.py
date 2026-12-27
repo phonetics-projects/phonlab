@@ -10,7 +10,9 @@ from ..utils.validate import positive_step
 # regression coefficients of the voicing decision.  Both were fit by examples/train_vad.py against
 # EGG-derived voicing.
 AMP_BAND = (80, 800)
-VAD_COEFS = {'intercept': -5.929, 'amp': 0.1848, 'cpp': 0.2274}
+# All of the measurements are made on audio at this sampling rate.
+ANALYSIS_FS = 8000
+VAD_COEFS = {'intercept': -4.525, 'amp': 0.1861, 'cpp': 0.2127}
 # A frame whose periodicity (see `periodicity()`) is not above this is not voiced, however loud it is.  Noise
 # scores about 0.4, voiced speech about 0.95 (measured on recordings with EGG).
 MIN_PERIODICITY = 0.55
@@ -23,8 +25,7 @@ def periodicity(y, fs, sec, f0_range=[63, 400]):
     frames (longer for very low `f0_range`) of the signal below 900 Hz, divided by the autocorrelation at lag
     zero and corrected for the taper of the window.  It does not depend on the level of the signal.
     """
-    fs_in = 8000
-    y, fs_in = prep_audio(y, fs, target_fs=fs_in, scale=None, add_tiny_noise=False, verbose=False)
+    y, fs_in = prep_audio(y, fs, target_fs=ANALYSIS_FS, scale=None, add_tiny_noise=False, verbose=False)
     sos = butter(4, [min(60, 0.95 * f0_range[0]), 900], fs=fs_in, btype='bandpass', output='sos')
     y = sosfiltfilt(sos, y, padlen=min(27, len(y) - 1))
     n = int(fs_in * max(0.04, 2.5 / f0_range[0]))
@@ -46,7 +47,7 @@ def periodicity(y, fs, sec, f0_range=[63, 400]):
     return np.clip(result, 0, 1)
 
 
-def band_db(x, fs, sec, bounds, target_fs=12000, scale=True):
+def band_db(x, fs, sec, bounds, target_fs=ANALYSIS_FS, scale=True):
     """Amplitude envelope level (dB) in the band `bounds` = (low edge, high edge) in Hz, at times `sec`.
 
     The envelope (from `amplitude_envelope()`, of peak-normalized audio unless `scale=None`) is floored at -80 dB re its peak
@@ -55,7 +56,12 @@ def band_db(x, fs, sec, bounds, target_fs=12000, scale=True):
     of a longer recording it is analyzed in.
     """
     env, fs_env = amplitude_envelope(x, fs, bounds=list(bounds), target_fs=target_fs, scale=scale)
-    floor = 1e-4 if scale is None else max(np.max(env) * 1e-4, 1e-10)
+    return _level_db(env, fs_env, sec, relative=scale is not None)
+
+
+def _level_db(env, fs_env, sec, relative):
+    """The envelope in dB at times `sec`, floored as described in `band_db()`."""
+    floor = max(np.max(env) * 1e-4, 1e-10) if relative else 1e-4
     db = 20 * np.log10(np.maximum(env, floor))
     return db[np.minimum((np.asarray(sec) * fs_env).astype(int), len(db) - 1)]
 
@@ -69,9 +75,12 @@ def vad_features(y, fs, f0_range=[63, 400], step=0.005, scale=True):
     default and predicts voicing as well (see examples/compare_cpp_smooth.py).  Its frames are `step`
     seconds apart, rather than the 2 ms that smoothing would give.
     """
-    df = CPP(y, fs, norm=False, smooth=0, step=step, f0_range=list(f0_range), scale=scale)
-    df['amp'] = band_db(y, fs, df['sec'], AMP_BAND, scale=scale)
-    df['per'] = periodicity(y, fs, df['sec'], f0_range=f0_range)
+    # resample and scale once; the three measurements use the same audio
+    x, fs_x = prep_audio(y, fs, target_fs=ANALYSIS_FS, preemph=0, scale=scale, verbose=False)
+    df = CPP(x, fs_x, target_fs=fs_x, norm=False, smooth=0, step=step, f0_range=list(f0_range), scale=None)
+    env, fs_env = amplitude_envelope(x, fs_x, bounds=list(AMP_BAND), target_fs=fs_x, scale=None)
+    df['amp'] = _level_db(env, fs_env, df['sec'], relative=scale is not None)
+    df['per'] = periodicity(x, fs_x, df['sec'], f0_range=f0_range)
     return df
 
 
@@ -81,8 +90,8 @@ def VAD(y, fs, f0_range=[63, 400], step=0.005, threshold=0.8, scale=True):
 
     The voicing decision is a logistic regression on two measurements made in each frame: the level of
     the amplitude envelope in a low frequency band (80-800 Hz), and cepstral peak prominence
-    (a measure of periodicity). The coefficients were trained against EGG voicing by
-    `examples/train_vad.py`.  A frame must also repeat itself: its `per` measurement must be greater than
+    (a measure of periodicity in speech). The coefficients were trained against EGG voicing by
+    `examples/train_vad.py`.  All measurements are made on the audio resampled to 8 kHz.  A frame must also repeat itself: its `per` measurement must be greater than
     0.55, or **probv** is 0.  This rejects noise that is as loud as speech.
 
     On 200 recordings with EGG, at the default threshold, VAD() agreed with egg_to_oq() on 96% of the

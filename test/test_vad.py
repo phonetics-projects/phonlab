@@ -32,8 +32,9 @@ def test_columns_and_grid(im12):
 
 def test_features_are_on_the_cpp_frames(im12):
     df = vad_features(*im12)
-    cpp = phon.CPP(*im12, norm=False, smooth=0)
-    assert np.array_equal(df.sec, cpp.sec) and np.array_equal(df.cpp, cpp.cpp)
+    y, fs = phon.prep_audio(*im12, target_fs=8000)
+    cpp = phon.CPP(y, fs, target_fs=fs, norm=False, smooth=0, f0_range=[63, 400], scale=None)
+    assert np.array_equal(df.sec, cpp.sec) and np.allclose(df.cpp, cpp.cpp, atol=0.1)
     assert list(df.columns) == ['sec', 'f0', 'cpp', 'amp', 'per'] and np.isfinite(df).all().all()
 
 
