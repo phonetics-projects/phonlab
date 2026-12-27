@@ -46,6 +46,11 @@ Breaking changes
   ``df.attrs['f0median']``; pass it for every chunk when a recording is analyzed in chunks.
 * **TVLP_formants() no longer returns rows past the end of the audio.**  Those rows described the padding of the
   last analysis frame.
+* **VAD() no longer calls noise voiced.**  A frame must now be periodic as well as loud: there is a new ``per``
+  column, and ``probv`` is 0 where ``per`` is not above 0.55.  White noise on its own went from 66% of frames
+  voiced to 1%, pink noise from 95% to 10%.  Some voicing in speech is lost too: on EGG recordings the share of
+  voiced frames found went from 85% to 83%.  This changes the results of ``prep_audio()`` (``peak='voiced'``),
+  ``gci()`` and ``TVLP_formants()`` for some audio.
 * **DPPT_formants() gives different formants.**  The search in every frame now starts from the same analysis
   radius (1.10) and only lowers it; it started from the average radius of the earlier frames.  Against the hand-corrected VTR
   formant tracks the mean error of F1-F3 in vowels falls from 15.7% to 13.2% (training files) and from 16.6% to
