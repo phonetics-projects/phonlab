@@ -102,6 +102,8 @@ Deprecated
 Added
 ~~~~~
 
+* ``add_voicing_info()`` adds the columns of ``VAD()`` to a time series dataframe, such as formant or f0
+  measurements.  Values measured in voiceless frames can be replaced with NaN (``voiced_only``).
 * **A ``scale`` parameter for functions that call ``prep_audio()``.**  The default, ``scale=True``, is the
   same as before (the audio is peak-normalized to -1 dBFS before analysis, so results do not depend on the
   level of the input).  Pass ``scale=None`` to analyze the audio at the level it already has.  This is for

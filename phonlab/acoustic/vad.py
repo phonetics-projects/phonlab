@@ -91,8 +91,9 @@ def VAD(y, fs, f0_range=[63, 400], step=0.005, threshold=0.8, scale=True):
     The voicing decision is a logistic regression on two measurements made in each frame: the level of
     the amplitude envelope in a low frequency band (80-800 Hz), and cepstral peak prominence
     (a measure of periodicity in speech). The coefficients were trained against EGG voicing by
-    `examples/train_vad.py`.  All measurements are made on the audio resampled to 8 kHz.  A frame must also repeat itself: its `per` measurement must be greater than
-    0.55, or **probv** is 0.  This rejects noise that is as loud as speech.
+    `examples/train_vad.py`.  All measurements are made on the audio resampled to 8 kHz.  In addition, an
+    autocorrelation periodocicy threshold is also imposed; any frame with autocorrelation less than 0.55
+    is classified as voiceless.
 
     On 200 recordings with EGG, at the default threshold, VAD() agreed with egg_to_oq() on 96% of the
     unvoiced frames and 83% of the voiced frames.

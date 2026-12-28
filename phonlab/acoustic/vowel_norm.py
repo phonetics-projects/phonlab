@@ -26,10 +26,15 @@ K. Johnson (2020) The Delta F method of vocal tract length normalization for vow
 Example
 =======
 
+Here we use phon.IFC_formant to track formants, then phon.VAD to retain formant estimates for phon.get_deltaF() from voiced frames only.
+    
 .. code-block:: Python
 
-    fmtsdf = phon.LPC_formants(x,fs)
-    VTL = phon.get_deltaF(fmtsdf,return_value='VTL')
+    ifc_df = phon.IFC_formants(x,fs,speaker=1)
+    Voicingdf = phon.VAD(x,fs)
+    df = phon.align_timeseries(ifc_df, Voicingdf,ts='sec')
+    df.loc[df["probv"] < 0.5, ("F1","F2","F3","F4")] = np.nan # ignore unvoiced formants
+    deltaF = phon.get_deltaF(df)
 
     '''
     deltaf = np.nanmean([[df['F1']/0.5],[df['F2']/1.5],[df['F3']/2.5],[df['F4']/3.5]])

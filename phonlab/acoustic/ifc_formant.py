@@ -25,7 +25,7 @@ MIN_FRAME_SAMPLES = 120        # shorter frames have too few samples for the ban
 #   bws         the matching five inverse-filter bandwidths
 #   upper_fs    resonances above F4 that are removed before tracking, and
 #   upper_bws   their bandwidths (one per entry of upper_fs)
-#   bands       four [low, high] bands whose level ratios set the f0 notch width in each IFC block
+#   bands       four [low, high] frequency bands of the formants
 #   du1, du2    search-window parameters for F1 in _zc2()
 #   extra_upper_fs, extra_upper_bws   resonances removed a second time before the F1/F2 block
 #               (the longVT preset removes 5500 Hz again; the others nothing) - optional, default none
@@ -512,41 +512,7 @@ speaker : int or dict, default = 0
       * 1 = medium vocal tract
       * 2 = short vocal tract.
 
-    A dict gives the parameters directly, in Hz, for a speaker the presets do not fit.
-    `ifc_speaker_params(n)` returns preset n as such a dict to start from, e.g.
-    `dict(phon.ifc_speaker_params(0), fr=[60, 450, 1400, 2400, 3400])`.
-
-    Required keys:
-
-      * 'fr' - five expected frequencies: the f0 notch and F1-F4
-      * 'bws' - the five inverse-filter bandwidths that go with 'fr'
-      * 'upper_fs', 'upper_bws' - resonances above F4 that are removed before tracking (may be
-        empty lists)
-      * 'bands' - four [low, high] frequency bands; the level ratios between neighboring bands
-        set the width of the f0 notch
-      * 'du1', 'du2' - the F1 search window
-
-    Optional keys:
-
-      * 'extra_upper_fs', 'extra_upper_bws' - resonances removed again before the F1/F2 block
-        (default none; the longVT preset uses 5500 Hz)
-      * 'fmin', 'fmax' - the range a formant estimate is clamped to (default 200 and 6000 Hz,
-        scaled by ref_f1 / 500)
-      * 'ref_f1' - the F1 the tracker is sized for, see below (default 'fr'[1])
-
-    'ref_f1' is for vocal tracts far outside the human range.  Besides the speaker parameters,
-    the tracker has fixed quantities that Watanabe and Ueda sized for adult speech, i.e. for an
-    F1 near 500 Hz: the 12 kHz analysis rate (the 3-tap inverse filters become ill-conditioned
-    when the formants are far below it), the widths of the windows over the zero-crossing period
-    distribution that each formant estimate is averaged over, the bandwidth of the f0 notch, and
-    the 20 ms frame.  They all scale by ref_f1 / 500, where 'ref_f1' is the F1 of a neutral
-    vowel of your speaker (about c / 4L for a tract of length L: 35 Hz for 2.5 m); it defaults
-    to the F1 expectation 'fr'[1], so the 'ref_f1' key only needs to be given when the two should
-    differ.  For the 2.5 m example the analysis then runs at 840 Hz in 290 ms frames.  The presets
-    all set 500: at speech scale the difference between a 500 and a 680 Hz F1 is immaterial, at
-    35 Hz it is decisive.  In effect the tracker is applied to the audio as if its frequency
-    axis were stretched by 500 / ref_f1, while everything the caller gives and gets back stays
-    in real Hz and seconds.
+    See the note below on using a python dict as the speaker definition.
 
 parallel : boolean, default = True
     True means the frames are analyzed on all cores.  False uses one core.
@@ -557,29 +523,16 @@ verbose : boolean, default = False
 length : float, default = None
     length of the analysis frame (window) in seconds.  With the default None:
 
-      * for a preset speaker (0, 1, 2) the frame is 20 ms, the value the method was developed
-        with for speech;
-      * for a dict it is `0.02 * 500 / ref_f1`, i.e. the same 20 ms unless 'ref_f1' (or 'fr'[1],
-        its default) is far from 500 Hz, in which case the frame is lengthened in proportion:
-        0.29 s for a 35 Hz speaker.
-
-    The reason a frame has to scale with the speaker: each frame is analyzed on its own, from the
-    distribution of zero-crossing periods of the inverse-filtered waveform, so it has to hold a
-    few glottal periods -- with speech F0 above about 100 Hz a 20 ms frame holds two or more.
-    To choose a value yourself, a rule of thumb is `length = 3 / F0_min`, where F0_min is
-    the lowest F0 expected (0.3 s for F0 down to 10 Hz); since vocal tract length and F0 scale
-    together across speakers this usually agrees with the default.  Longer frames average over
-    formant movement, so do not go beyond what the F0 requires.  The minimum is 120 samples at
-    the analysis rate (10 ms for speech).
-
-    A warning is issued when the given `length` is more than a factor of two away from the
-    default for the speaker, or when it holds too few or far too many periods of the f0 notch
-    'fr'[0] (`length * fr[0]` outside 0.6-6; the presets give 0.02 * 60 = 1.2).
+      * for a preset speaker (0, 1, 2) the frame is 20 ms;
+      * for a speaker defined with a python dict it is `0.02 * 500 / ref_f1`, i.e. the same
+        20 ms unless 'ref_f1' (or 'fr'[1], its default) is far from 500 Hz, in which case the
+        frame is lengthened in proportion: 0.29 s for a 35 Hz speaker) to ensure that a few
+        glottal periods. A rule of thumb is `length = 3 / F0_min`, where F0_min is the lowest
+        F0 expected (0.3 s for F0 down to 10 Hz).
 
 step : float, default = None
     interval between frames in seconds.  When not given it is `length / 2` (10 ms for the
-    default frame), which keeps the 50% overlap of the original method.  As in every phonlab
-    function, a `step` that is passed must be a positive number of seconds.
+    default frame).
 
 Returns
 =======
@@ -606,6 +559,46 @@ Note
 The columns in the output dataframe are:
     * sec - midpoint time of the frame
     * F1-4 - the lowest four vowel 'formants' - vocal tract resonances.
+
+Note
+====
+
+The function has been modified to accommodate the analysis of very long non-human vocal tracts (elephants).
+
+Pass a python dict as the 'speaker' variable to define expected speaker parameters directly, in Hz, when
+the presets do not fit the speaker.  The phonlab function `ifc_speaker_params(n)` returns preset n as such a
+dict to start from, e.g. here we redefine the expected formant frequencies while keeping other parameters
+of the default speaker 0: `dict(phon.ifc_speaker_params(0), fr=[60, 450, 1400, 2400, 3400])`.
+
+Required keys in a speaker definition are:
+
+   * 'fr' - five expected frequencies: the f0 notch and F1-F4
+   * 'bws' - the five inverse-filter bandwidths that go with 'fr'
+   * 'upper_fs', 'upper_bws' - resonances above F4 that are removed before tracking (may be
+     empty lists)
+   * 'bands' - upper and lower frequencies of the frequency bands of the formnant frequencies.
+   * 'du1', 'du2' - the F1 search window
+
+You may also specifiy some optional keys:
+
+   * 'extra_upper_fs', 'extra_upper_bws' - resonances removed again before the F1/F2 block
+     (default none; the longVT preset uses 5500 Hz)
+   * 'fmin', 'fmax' - the range a formant estimate is clamped to (default 200 and 6000 Hz,
+     scaled by ref_f1 / 500)
+   * 'ref_f1' - the F1 the tracker is sized for, see below (default 'fr'[1])
+
+'ref_f1' is for vocal tracts far outside the human range.  Besides the speaker parameters,
+the tracker has fixed quantities that Watanabe and Ueda sized for adult speech, i.e. for an
+F1 near 500 Hz: the 12 kHz analysis rate (the 3-tap inverse filters become ill-conditioned
+when the formants are far below it), the widths of the windows over the zero-crossing period
+distribution that each formant estimate is averaged over, the bandwidth of the f0 notch, and
+the 20 ms frame.  They all scale by ref_f1 / 500, where 'ref_f1' is the F1 of a neutral
+vowel of your speaker (1/2 delta F: about c / 4L for a tract of length L: 35 Hz for 2.5 m);
+it defaults to the F1 expectation 'fr'[1], so the 'ref_f1' key only needs to be given when the
+two should differ.  In effect the tracker is applied to the audio as if its frequency
+axis were stretched by 500 / ref_f1, while everything the caller gives and gets back stays
+in real Hz and seconds.
+
 
 References
 ==========

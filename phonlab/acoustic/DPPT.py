@@ -101,7 +101,7 @@ def DPPT_formants(x,fs, preemph=0, length=0.03, step=0.01, deltaF=1100, n=6):
 
         ret = phon.sgram(x,fs, tf=6000, cmap="Reds")  # plot the spectrogram
 
-        dflpc = phon.LPC_formants(x,fs)
+        dflpc,A = phon.RLPC_formants(x,fs)
 
         dot_color = 'dodgerblue'
         sns.pointplot(dflpc,x='sec',y='F1',linestyle='none',native_scale=True,marker=".",color=dot_color)
@@ -109,15 +109,18 @@ def DPPT_formants(x,fs, preemph=0, length=0.03, step=0.01, deltaF=1100, n=6):
         sns.pointplot(dflpc,x='sec',y='F3',linestyle='none',native_scale=True,marker=".",color=dot_color)
         sns.pointplot(dflpc,x='sec',y='F4',linestyle='none',native_scale=True,marker=".",color=dot_color)
 
-        df = phon.DPPT_formants(x,fs,deltaF=1100)
+        df = phon.align_timeseries(dflpc, phon.VAD(x,fs),ts='sec')
+        df.loc[df["probv"] < 0.5, ("F1","F2","F3","F4")] = np.nan # ignore unvoiced formants
+        deltaF = phon.get_deltaF(df)
+
+        dpptdf = phon.DPPT_formants(x,fs,deltaF=deltaF)
 
         dot_color = "darkblue"
-        sns.pointplot(df,x='sec',y='F1',linestyle='none',native_scale=True,marker=".",color=dot_color)
-        sns.pointplot(df,x='sec',y='F2',linestyle='none',native_scale=True,marker=".",color=dot_color)
-        sns.pointplot(df,x='sec',y='F3',linestyle='none',native_scale=True,marker="x",color=dot_color)
-        sns.pointplot(df,x='sec',y='F4',linestyle='none',native_scale=True,marker=".",color=dot_color)
+        sns.pointplot(dpptdf,x='sec',y='F1',linestyle='none',native_scale=True,marker=".",color=dot_color)
+        sns.pointplot(dpptdf,x='sec',y='F2',linestyle='none',native_scale=True,marker=".",color=dot_color)
+        sns.pointplot(dpptdf,x='sec',y='F3',linestyle='none',native_scale=True,marker="x",color=dot_color)
+        sns.pointplot(dpptdf,x='sec',y='F4',linestyle='none',native_scale=True,marker=".",color=dot_color)
 
-    
 
     .. figure:: images/DPPT.png
        :scale: 33%

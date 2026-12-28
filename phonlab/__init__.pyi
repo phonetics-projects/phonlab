@@ -155,6 +155,9 @@ __all__ += ["df_to_tg",
 from .utils.align_series import align_timeseries
 __all__ += ["align_timeseries"]
 
+from .utils.voicing import add_voicing_info
+__all__ += ["add_voicing_info"]
+
 from .utils.signal import loadsig, channels_are_duplicates
 __all__ += ["loadsig",
             "channels_are_duplicates"]
