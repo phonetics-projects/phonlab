@@ -59,6 +59,9 @@ __all__ += ["get_rms",
             "get_f0_srh", 
             "get_f0_acd"]
 
+from .acoustic.f0_range_ import get_f0_range
+__all__ += ["get_f0_range"]
+
 from .acoustic.median_f0_ import get_medianF0
 __all__ += ["get_medianF0"]
 

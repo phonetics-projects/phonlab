@@ -1,4 +1,5 @@
 from ..utils.prep_audio_ import prep_audio
+from .f0_range_ import auto_f0_range
 
 import numpy as np
 from librosa import util
@@ -7,6 +8,7 @@ from pandas import DataFrame
 from ..utils.validate import positive_step, step_samples
 
 @positive_step
+@auto_f0_range
 def HNR(x,fs, f0_range = [64,400], length= 0.06, step=0.005, target_time = None, scale = True, fix_polarity = True):
     '''Compute the Harmonics-to-Noise Ratio using the Cepstrum-Based method given by de Krom (1993).
 The matlab implementation by Yen-Liang Shue (2009) which is a part of the VoiceSauce collection of 
@@ -26,7 +28,7 @@ Parameters
     fs : int
         Sampling rate of **x**
     f0_range : an array of two numbers, default=[64,400]
-        The expected range for f0.
+        The expected range for f0.  If None, it is chosen to suit the talker with `phon.get_f0_range()`.
     length : float, default = 0.06
         Length of analysis windows.  The default is 60 milliseconds.
     step : float, default = 0.005
@@ -108,12 +110,11 @@ at time 2.1 seconds in the file 'sf3_cln.wav'. In the top panel we see the log m
     half_combwidth = 5
     C_cl = C.copy()
     maxindex = C_cl.shape[1]-1
-    for j in range(nb):     # lifter out the harmonics
-        for k in range(1,4):
-            il = T0[j]*k - (half_combwidth+1)
-            ir = T0[j]*k + half_combwidth
-            if ir>maxindex: break
-            C_cl[j,il:ir] = 0
+    comb = np.arange(-(half_combwidth+1), half_combwidth)
+    for k in range(1,4):     # lifter out the harmonics, in all of the frames at once
+        ir = T0*k + half_combwidth
+        rows = np.flatnonzero((ir <= maxindex) & (ir > len(comb)))
+        C_cl[rows[:,None], (T0[rows]*k)[:,None] + comb] = 0
 
     # -------- get noise spectrum from liftered cepstrum
     Nap = np.real(rfft(C_cl[:,:NFFT//2], NFFT)) 
@@ -121,12 +122,21 @@ at time 2.1 seconds in the file 'sf3_cln.wav'. In the top panel we see the log m
 
     # ------ Baseline correction ---------
     N = Nap
-    for j in range(nb):
-        Hdelta = F0[j]/fs * NFFT
-        for f in np.arange(Hdelta+0.0001,NFFT//2-1,Hdelta):
-            fend = round(f)
-            fstart = np.ceil(f-Hdelta).astype(np.int32)
-            N[j,fstart:fend] += np.min(Ha[j,fstart:fend])
+    # Each stretch of one harmonic spacing is raised or lowered by the lowest harmonic value in it.  The stretches
+    # depend only on the period, so all of the frames that have the same period are done together.
+    for period in np.unique(T0):
+        rows = np.flatnonzero(T0 == period)
+        Hdelta = fs/period/fs * NFFT
+        f = np.arange(Hdelta+0.0001, NFFT//2-1, Hdelta)
+        if f.size == 0: continue
+        ends = np.round(f).astype(np.int64)
+        starts = np.ceil(f-Hdelta).astype(np.int64)
+        lowest = np.minimum.reduceat(Ha[rows], np.column_stack((starts, ends)).ravel(), axis=1)[:, ::2]
+        stretch = np.full(N.shape[1], -1)     # which stretch each frequency bin is in
+        for i, (lo, hi) in enumerate(zip(starts, ends)):
+            stretch[lo:hi] = i
+        bins = np.flatnonzero(stretch >= 0)
+        N[np.ix_(rows, bins)] += lowest[:, stretch[bins]]
     H = S - N  # harmonic spectrogram
     N = S - H  # noise spectrogram
     

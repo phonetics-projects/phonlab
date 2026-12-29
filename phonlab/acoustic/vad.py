@@ -12,7 +12,7 @@ from ..utils.validate import positive_step
 AMP_BAND = (80, 800)
 # All of the measurements are made on audio at this sampling rate.
 ANALYSIS_FS = 8000
-VAD_COEFS = {'intercept': -4.525, 'amp': 0.1861, 'cpp': 0.2127}
+VAD_COEFS = {'intercept': -1.911, 'amp': 0.2676, 'cpp': 0.2029}
 # A frame whose periodicity (see `periodicity()`) is not above this is not voiced, however loud it is.  Noise
 # scores about 0.4, voiced speech about 0.95 (measured on recordings with EGG).
 MIN_PERIODICITY = 0.55
@@ -95,8 +95,9 @@ def VAD(y, fs, f0_range=[63, 400], step=0.005, threshold=0.8, scale=True):
     autocorrelation periodocicy threshold is also imposed; any frame with autocorrelation less than 0.55
     is classified as voiceless.
 
-    On 200 recordings with EGG, at the default threshold, VAD() agreed with egg_to_oq() on 96% of the
-    unvoiced frames and 83% of the voiced frames.
+    At the default threshold, on 100 recordings with EGG that were not used in training, VAD() agreed with
+    egg_to_oq() on 99.5% of the unvoiced frames and 81% of the voiced frames.  On the FDA evaluation database,
+    a different language and recording setup, the figures were 98.9% and 84%.
 
     Parameters
     ==========

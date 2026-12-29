@@ -1,4 +1,5 @@
 from ..utils.prep_audio_ import prep_audio
+from .f0_range_ import auto_f0_range
 
 import numpy as np
 from librosa import util
@@ -18,6 +19,7 @@ def _maxarg(x,axis = -1):
     return idx,val
 
 @positive_step
+@auto_f0_range
 def get_f0_shs(x,fs, f0_range=[50,400], length=0.06, step=0.005, shr_threshold = 0.3, target_time=None, scale=True):
     ''' A pitch determination function implementing the subharmonic summation (SHS) algorithm proposed by Dik Hermes (1988), with a method of finding the relative amplitude of a subharmonic pitch (if there is evidence of a subharmonic) as suggested by Xuejing Sun (2002). The method is good at tracking pitch changes when the voice goes into creak, and is relatively insensitive to the setting of the f0_range parameter.  If you find that there is pitch halving, try increasing the shr_threshold, and if you find pitch doubling try decreasing shr_threshold and/or the top end of the f0_range.
 
@@ -29,7 +31,7 @@ Parameters
     fs : int
         Sampling rate of **x**
     f0_range : an array of two numbers, default=[50,400]
-        The expected range for f0.  There is rarely any need to adjust the lower value.
+        The expected range for f0.  There is rarely any need to adjust the lower value.  If None, it is chosen to suit the talker with `phon.get_f0_range()`.
     length : float, default = 0.06
         Length of analysis windows.  The default is 60 milliseconds.
     step : float, default = 0.005

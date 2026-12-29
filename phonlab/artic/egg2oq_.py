@@ -7,7 +7,7 @@ from ..utils.validate import positive_step, step_samples
 @positive_step
 def egg_to_oq(x, fs, step = 0.005, f0_range = [60,400],
            hp_cut = 70, hp_order = 8, threshold=0.43, norm_window=0.7, center=True,
-           egg_norm_window=None, floor=True, floor_window=0.3, peak_height=0.5, diagnostics=False):
+           egg_norm_window=None, floor=True, floor_window=0.3, peak_height=0.14, diagnostics=False):
     """Get glottal open quotient from electroglottography data
     
     Extract fundamental frequency of voice (f0) and glottal open quotient (OQ) 
@@ -34,8 +34,9 @@ def egg_to_oq(x, fs, step = 0.005, f0_range = [60,400],
         threshold : float, default = 0.43
             threshold between 0 and 1, on the EGG signal for glottal opening instant (Herbst, 2020)
         norm_window : float, default = 0.7
-            Duration in seconds of the window over which the differentiated EGG is range-normalized to (0,1), so that
-            glottal closing instants are the peaks above `peak_height`.  The window slides along the signal.  A shorter
+            Duration in seconds of the window over which the largest value of the differentiated EGG is found.  The
+            differentiated EGG is divided by it (zero stays at zero), and glottal closing instants are the peaks above
+            `peak_height`.  The window slides along the signal.  A shorter
             window follows changes in the strength of the signal (and of the closing peaks, which are smaller at low f0)
             more closely.  If the signal is no longer than the window, the whole signal is used.
         center : boolean, default = True
@@ -52,8 +53,9 @@ def egg_to_oq(x, fs, step = 0.005, f0_range = [60,400],
             None or False turns the test off.
         floor_window : float, default = 0.3
             Duration in seconds of the window over which the local rms is measured for `floor`.
-        peak_height : float, default = 0.5
-            A closing instant is a peak in the normalized differentiated EGG which is higher than this.
+        peak_height : float, default = 0.14
+            A closing instant is a peak in the differentiated EGG which is higher than this proportion of the largest
+            value in the `norm_window`.  It is measured from a derivative of zero.  See "Choosing peak_height" below.
         diagnostics : boolean, default = False
             If True, the returned dataframe has extra columns that show what the analysis found in
             each frame, which can explain why a frame has no OQ and f0 (see the Note below).
@@ -80,11 +82,24 @@ def egg_to_oq(x, fs, step = 0.005, f0_range = [60,400],
 
             * n_gci - the number of glottal closing instants found
             * n_goi - the number of glottal opening instants found
-            * degg_max - the highest value of the normalized differentiated EGG (a closing instant needs a peak above 0.5)
+            * degg_max - the highest value of the normalized differentiated EGG, 1 being the largest value in the `norm_window` (a
+              closing instant needs a peak above `peak_height`)
             * egg_min, egg_max - the lowest and highest values of the normalized EGG (an opening instant needs a downward crossing of `threshold`)
             * egg_range - the range of the filtered EGG used to normalize it at the center of the window, in the units of **x**
             * fail - why the frame has no OQ: 'few_gci', 'few_goi', 'no_opening' (no opening instant between the
               closing instants), or '' if the frame has OQ
+
+    Choosing peak_height
+    ====================
+        `peak_height` is a proportion of the largest closing peak nearby, measured from zero, so 0.14 means that a peak
+        in the differentiated EGG is a closing instant if it is at least 14% as high as the largest one.  If it is too
+        high, weak closing instants are missed (frames lose f0 and OQ); if it is too low, peaks in noise are taken to
+        be closing instants.
+
+        In the two talkers of the FDA evaluation database (see `test/bench_fda_eval.py`), values from 0.12 to 0.18
+        gave good results for both, and the default of 0.14 was chosen from those data.  A noisy recording, or one
+        with very uneven closing peaks, may need a different value: compare results, using `diagnostics=True` to see
+        why frames have no f0.
 
     References
     ==========
@@ -128,7 +143,7 @@ def egg_to_oq(x, fs, step = 0.005, f0_range = [60,400],
     if floor:   # the local rms of the filtered EGG, to find the stretches with no EGG signal
         egg_rms = pd.Series(egg).rolling(int(floor_window*fs), min_periods=10, center=True).std().to_numpy()
 
-    # scale the filtered egg and degg to (0,1)  -- for long files do this locally?
+    # scale the filtered egg to (0,1), and the degg by its local maximum so that zero stays at zero
     #  using pandas rolling_max
 
     egg_s = pd.Series(egg)
@@ -143,7 +158,7 @@ def egg_to_oq(x, fs, step = 0.005, f0_range = [60,400],
         return np.max(sig), np.min(sig)
 
     eggmax, eggmin = local_range(egg, norm_window if egg_norm_window is None else egg_norm_window)
-    deggmax, deggmin = local_range(degg, norm_window)
+    deggmax, _ = local_range(degg, norm_window)
     if np.ndim(eggmax) > 0:
         with np.errstate(divide='ignore', invalid='ignore'):   # (np.max(egg) is 0 if there is no signal)
             eggmax = np.where(eggmax/np.max(egg) < 0.05, np.max(egg), eggmax)  # require some minimal egg activity
@@ -152,8 +167,7 @@ def egg_to_oq(x, fs, step = 0.005, f0_range = [60,400],
 
     with np.errstate(divide='ignore', invalid='ignore'):   # a stretch with no signal at all has a range of 0: its values are NaN
         egg = (egg - eggmin)/(eggmax-eggmin)  # range normalization
-        drange = deggmax - deggmin
-        degg = (degg - deggmin)/drange
+        degg = degg/deggmax   # not range normalization: the threshold is relative to a derivative of zero
     if floor:
         floor = 0.2 if floor is True else floor
         quiet = egg_rms < floor*np.std(egg_filtered)       # little EGG signal here: noise would be magnified by the normalization

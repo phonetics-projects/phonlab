@@ -1,4 +1,5 @@
 from ..utils.prep_audio_ import prep_audio
+from .f0_range_ import auto_f0_range
 from ..acoustic.sgram_ import compute_sgram
 import numpy as np
 from librosa import util
@@ -60,8 +61,9 @@ References
     mag = np.abs(fft.rfft(w*frames,NFFT,workers=-1))
     np.maximum(mag, np.finfo(mag.dtype).tiny, out=mag)
     Sxx = 20 * np.log10(mag)
-    Sxx2 = np.abs(fft.rfft(Sxx,NFFT,workers=-1))   # spectrum of the spectrum -- cepstrum
-    Ceps = Sxx2[:,:-1]
+    # spectrum of the spectrum -- cepstrum.  irfft() takes Sxx as the non-negative frequencies of a symmetric
+    # spectrum (the same scaling as a forward transform of the whole, mirrored, spectrum)
+    Ceps = np.abs(fft.irfft(Sxx,NFFT,norm='forward',workers=-1))[:,:NFFT//2]
     np.maximum(Ceps, np.finfo(Ceps.dtype).tiny, out=Ceps)  # avoid log(0) below, either base
     if (dBscale):
         Ceps = 20 * np.log10(Ceps, out=Ceps)
@@ -73,7 +75,8 @@ References
     return(quef, ts, Ceps)
 
 @positive_step
-def CPP(x,fs, target_fs = 16000, smooth=2, norm=True, dBscale=True, f0_range = [60,400], length= 0.04, step=0.005, scale=True):
+@auto_f0_range
+def CPP(x,fs, target_fs = 16000, smooth=2, norm=True, dBscale=True, f0_range = None, length= 0.06, step=0.005, scale=True):
     '''Measure Cepstral Peak Prominence - an acoustic measure that has been shown to be highly correlated with 
 perceived breathy vocal quality (Hillenbrand & Houde, 1996).  This implementation drew inspiration and ideas from 
 John Kane's cpp() matlab function in the `covarep` repository.
@@ -93,10 +96,13 @@ Parameters
         to the cepstrum and measuring the height of the peak above the fit line.
     dBscale : boolean, default = True
         Scale the cepstrum in dB
-    f0_range : an array of two numbers, default=[60,400]
-        The expected range for f0.
-    length : float, default = 0.04
-        Length of analysis windows.  The default is 40 milliseconds.
+    f0_range : an array of two numbers, default=None
+        The expected range for f0.  By default (None) it is chosen to suit the talker with `phon.get_f0_range()`,
+        which needs 2 seconds of voiced speech and otherwise gives [60,400].  For a long recording processed in
+        chunks, or many files from one talker, call `get_f0_range()` once and pass the result.  The range used is
+        in `df.attrs['f0_range']`.
+    length : float, default = 0.06
+        Length of analysis windows.  The default is 60 milliseconds.
     step : float, default = 0.005
         Step size, of hops between analysis windows. The default is 5 milliseconds.  If `smooth` is non-zero the 
         `step` is ignored, and the step is 0.002 (2 milliseconds): the smoothing in time is only valid with the

@@ -16,6 +16,7 @@ The cache also holds the EGG's f0 (egg_f0), open quotient (egg_oq) and the egg_t
 Paste the printed VAD_COEFS line into phonlab/acoustic/vad.py.
 """
 import argparse
+import inspect
 import sys
 import warnings
 from pathlib import Path
@@ -31,7 +32,7 @@ from sklearn.preprocessing import StandardScaler
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import phonlab as phon
-from phonlab.acoustic.vad import AMP_BAND, band_db, vad_features
+from phonlab.acoustic.vad import AMP_BAND, MIN_PERIODICITY, band_db, vad_features
 
 warnings.filterwarnings("ignore")
 
@@ -41,6 +42,9 @@ F0_RANGE = [60, 400]
 # weak (floor=True, meaning its local rms is less than 20% of the whole recording's).
 EGG_OPTIONS = dict(norm_window=0.3, center=True, floor=True)
 PREDICTORS = ['amp', 'cpp']
+# the share of the EGG-unvoiced training frames that VAD() may call voiced at its default threshold: the
+# intercept is set to give this (0.6% here was about 1% on the FDA database, which is not used in training)
+FALSE_VOICED = 0.006
 
 
 def collect(corpus, frac, seed):
@@ -58,7 +62,7 @@ def collect(corpus, frac, seed):
         base = eggdf.rename(columns={'f0': 'egg_f0', 'OQ': 'egg_oq', 'voiced': 'egg_voiced', 'n_gci': 'egg_n_gci', 'n_goi': 'egg_n_goi',
                                      'degg_max': 'egg_degg_max', 'fail': 'egg_fail'})
         # cpp and f0 are interpolated onto the EGG frames (NaN where CPP() has no frame, before its first and after its last)
-        df = phon.align_timeseries(base, vad_features(audio, fs, f0_range=F0_RANGE), other_columns=['f0', 'cpp'])
+        df = phon.align_timeseries(base, vad_features(audio, fs, f0_range=F0_RANGE), other_columns=['f0', 'cpp', 'per'])
         df['amp'] = band_db(audio, fs, df['sec'], AMP_BAND)   # measured at the EGG times, since it can change fast
         df['vuv'] = np.where(df.pop('egg_voiced'), 'v', 'uv')
         df['file'] = row.barename
@@ -97,7 +101,16 @@ def fit(df, folds):
     sc, lm = m[0], m[1]       # convert the standardized coefficients back to raw units
     w = lm.coef_[0] / sc.scale_
     b = float(lm.intercept_[0] - np.sum(lm.coef_[0] * sc.mean_ / sc.scale_))
-    coefs = {'intercept': round(b, 3), **{p: round(float(v), 4) for p, v in zip(PREDICTORS, w)}}
+    # move the intercept so that FALSE_VOICED of the unvoiced frames are above VAD()'s default threshold,
+    # with its periodicity gate
+    z = np.where(df['per'].to_numpy() > MIN_PERIODICITY, X @ w + b, -np.inf)
+    default = inspect.signature(phon.VAD).parameters['threshold'].default
+    shift = np.log(default / (1 - default)) - np.quantile(z[~y], 1 - FALSE_VOICED, method='lower')
+    pred = z + shift > np.log(default / (1 - default))
+    print(f'\nintercept moved by {shift:.3f}: {100*pred[y].mean():.1f}% of voiced and {100*pred[~y].mean():.2f}% of '
+          'unvoiced frames are called voiced')
+    b += shift
+    coefs = {'intercept': round(float(b), 3), **{p: round(float(v), 4) for p, v in zip(PREDICTORS, w)}}
     print('\nVAD_COEFS = ' + str(coefs))
 
 

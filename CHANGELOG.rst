@@ -29,6 +29,51 @@ documentation stays on Read the Docs, e.g. https://phonlab.readthedocs.io/en/v0.
 The docs for the newest release are at https://phonlab.readthedocs.io/en/stable/ .
 
 
+Unreleased
+----------
+
+Breaking changes
+~~~~~~~~~~~~~~~~
+
+* **CPP() chooses f0_range to suit the talker by default** (it was [60,400]), with ``get_f0_range()``.  In
+  recordings with 2 s or more of voiced speech, ``f0`` changes, and ``cpp`` changes a little in the frames where
+  the cepstral peak found is a different one.  With less voiced speech the range is [60,400] as before, with a
+  warning.  Pass ``f0_range=[60,400]`` for the old results.  When processing a long recording in chunks, or many
+  files of one talker, call ``get_f0_range()`` once and pass the result.  ``VAD()`` passes its own range to
+  ``CPP()``, so its results do not change.
+* **The cepstrum of CPP() and compute_cepstrogram() is now computed from the whole, mirrored, log spectrum.**
+  It was computed from the non-negative frequencies padded with zeros, which put ripple under the cepstral peak.
+  **CPP() also uses a 60 ms window by default** (it was 40 ms).  ``cpp`` values are not comparable with those of
+  earlier versions: on two corpora the mean in voiced frames rose by about 3.5 dB, and the correlation with the
+  old values, frame by frame, was 0.80.  f0 is much better (RMSE against reference f0 fell from 35 to 28 Hz and
+  from 50 to 30 Hz, with the automatic ``f0_range``).
+* **VAD() has new coefficients** to go with the new ``cpp``.  At the default ``threshold`` it finds more voiced
+  frames (80% to 84% on the FDA database), with slightly more unvoiced frames called voiced (0.8% to 1.1%), so
+  ``probv`` and ``voiced`` change, and with them the results of functions that use ``VAD()``.
+* **egg_to_oq() measures peak_height from zero, and its default is 0.14.**  The differentiated EGG is now
+  divided by its local maximum, where it was range-normalized, so ``peak_height`` is a proportion of the largest
+  closing peak and a value chosen for the old scale (the default was 0.5) does not carry over.  Closing instants,
+  OQ, f0, ``voiced`` and the ``degg_max`` diagnostic change.  Against reference closing instants of two talkers
+  (FDA evaluation database), one setting now suits both: 3% and 11% are missed, with 1% and 2% false.
+* **get_f0_acd() needs only two spectral peaks to give an f0 value** (it was three), so fewer frames are NaN,
+  mostly in high pitched voices.  On a female talker with EGG, frames with a value went from 77% to 95% of voiced
+  frames, with no loss of accuracy.
+
+New
+~~~
+
+* **get_f0_range()** chooses ``f0_range`` from a talker's speech: [60, 1.5*q75], where q75 is the 75th
+  percentile of f0 in voiced frames.  ``get_f0()``, ``get_f0_srh()``, ``get_f0_acd()``, ``get_f0_shs()``, ``CPP()`` and
+  ``HNR()`` call it when ``f0_range=None``, and record the range used in ``df.attrs['f0_range']``.
+
+Fixes
+~~~~~
+
+* **HNR() is about 4 to 5 times faster**, with identical results.
+* **get_f0_srh() looked for harmonics at half of the intended frequencies**, so it could report twice the f0,
+  especially in low pitched voices.  On a male talker with EGG, the share of voiced frames with an f0 more than 20%
+  off went from 95% to 5%.  All ``f0`` and ``srh`` values of the function change.
+
 0.3.0 (2026-12-23)
 ------------------
 

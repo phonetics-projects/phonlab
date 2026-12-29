@@ -76,3 +76,21 @@ def test_floor_silences_a_weak_signal():
     assert d.voiced[d.sec < 0.8].mean() < 0.05
     assert d.voiced[d.sec > 1.2].mean() > 0.5
     assert phon.egg_to_oq(x, fs, floor=None).voiced[d.sec < 0.8].mean() > 0.5    # without the floor the noise looks voiced
+
+
+def test_default_peak_height(egg):
+    assert inspect.signature(phon.egg_to_oq).parameters['peak_height'].default == 0.14
+
+
+def test_peak_height_is_measured_from_zero():
+    # a dEGG with a small positive bump between large closing peaks and much deeper negative (opening) peaks:
+    # the bump is 7% of the closing peaks, however deep the negative peaks are
+    fs = 16000
+    period = 160
+    degg = np.zeros(fs)
+    for i in range(100, fs - period, period):
+        degg[i-3:i+4] += 1.0 * np.hanning(7)
+        degg[i+77:i+84] += 0.07 * np.hanning(7)
+        degg[i+40:i+61] -= (1.07 / 10) * np.hanning(21)   # keeps the EGG from drifting
+    d = phon.egg_to_oq(np.cumsum(degg), fs, hp_cut=20, diagnostics=True)
+    assert np.median(d.f0.dropna()) == pytest.approx(100, abs=2)     # the bumps are not closing instants

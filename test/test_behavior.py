@@ -529,3 +529,23 @@ def test_ifc_warmup_numba_runs_and_compiles_the_float32_signature():
     from phonlab.acoustic import ifc_formant
     ifc_formant.ifc_warmup_numba(verbose=False)
     assert any("float32" in str(sig[0]) for sig in ifc_formant._ifc_frames.signatures)
+
+
+def test_get_f0_acd_two_harmonics():
+    """Two spectral peaks are enough for an f0 value: a high voice may have no more that pass the height test."""
+    fs = 16000
+    t = np.arange(fs) / fs
+    x = np.sin(2 * np.pi * 250 * t) + 0.8 * np.sin(2 * np.pi * 500 * t)
+    f0 = phon.get_f0_acd(x, fs).f0
+    assert f0.notna().mean() > 0.95
+    assert np.allclose(f0.dropna(), 250, atol=5)
+
+
+@pytest.mark.parametrize("true_f0", [100, 160, 250])
+def test_get_f0_srh_finds_the_fundamental(true_f0):
+    """not twice the f0: the harmonics are looked up in the right bins of the spectrum"""
+    fs = 16000
+    t = np.arange(fs) / fs
+    x = sum(np.sin(2 * np.pi * true_f0 * k * t) / k for k in range(1, 8))
+    f0 = phon.get_f0_srh(x, fs, isResidual=True).f0
+    assert abs(np.median(f0) - true_f0) < 3

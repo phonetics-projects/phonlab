@@ -41,6 +41,7 @@ Pitch Tracking
 .. autofunction:: phonlab.get_f0_acd
 .. autofunction:: phonlab.get_f0_srh
 .. autofunction:: phonlab.get_medianF0
+.. autofunction:: phonlab.get_f0_range
 .. autofunction:: phonlab.pitch_to_df
 
 Voice Quality

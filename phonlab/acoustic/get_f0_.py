@@ -6,6 +6,7 @@ from pandas import DataFrame
 from scipy import linalg
 
 from ..utils.prep_audio_ import prep_audio
+from .f0_range_ import auto_f0_range
 from ..acoustic.lpc_residual import lpcresidual
 from ..utils.validate import positive_step, step_samples
 
@@ -54,6 +55,7 @@ def get_rms(y, fs, step=0.005, length=0.04, scale=False):
 
 
 @positive_step
+@auto_f0_range
 def get_f0(y, fs, f0_range = [63,400], step= 0.005, scale = True):
     """Track the fundamental frequency of voicing (f0), using autocorrelation
 
@@ -74,7 +76,7 @@ def get_f0(y, fs, f0_range = [63,400], step= 0.005, scale = True):
         fs : int
             Sampling rate of **y**
         f0_range : list of two integers, default = [63,400]
-            The lowest and highest values to consider in pitch tracking.
+            The lowest and highest values to consider in pitch tracking.  If None, it is chosen to suit the talker with `phon.get_f0_range()`.
         step : float, default = 0.005
             "Hop" interval between successive analysis windows. The default is 5 milliseconds
         scale : bool, float or None, default = True
@@ -163,7 +165,7 @@ def SRH(Sxx,fs,f0_range):
     '''
 
     nb = Sxx.shape[0]
-    T = Sxx.shape[1]/fs  # interval between frequency steps
+    T = 2*(Sxx.shape[1]-1)/fs  # frequency bins per Hz (the spectrogram is the 0 to fs/2 half of an FFT)
     max_harmonic = 7
     f0 = np.empty(nb)
     SRHval = np.empty((nb))
@@ -194,6 +196,7 @@ def _median_f0(f0,SRHval):
 
 
 @positive_step
+@auto_f0_range
 def get_f0_srh(y, fs, f0_range = [60,400], isResidual = False, length = 0.06, step=0.005, vthresh=0.07, scale=True, fix_polarity=True):
     """Track the fundamental frequency of voicing (f0), using a frequency domain method.
 
@@ -213,7 +216,7 @@ Parameters
     fs : int
         Sampling rate of **y**
     f0_range : list of two integers, default = [60,400]
-        The lowest and highest values to consider in pitch tracking. This algorithm is quite sensitive to the values given in this setting.
+        The lowest and highest values to consider in pitch tracking. This algorithm is quite sensitive to the values given in this setting.  If None, it is chosen to suit the talker with `phon.get_f0_range()`.
     isResidual : Boolean, default = False
         If the input array is a residual signal
     length : float, default = 0.06
@@ -287,6 +290,7 @@ T. Drugman, A. Alwan (2011) Joint robust voicing detection and pitch estimation 
 
 
 @positive_step
+@auto_f0_range
 def get_f0_ac(y, fs, f0_range = [60,400], length=0.05, step=0.005, scale=True):
     """Track the fundamental frequency of voicing (f0), using autocorrelation.
 
@@ -299,7 +303,7 @@ def get_f0_ac(y, fs, f0_range = [60,400], length=0.05, step=0.005, scale=True):
         fs : int
             Sampling rate of **y**
         f0_range : list of two integers, default = [63,400]
-            The lowest and highest values to consider in pitch tracking.
+            The lowest and highest values to consider in pitch tracking.  If None, it is chosen to suit the talker with `phon.get_f0_range()`.
         length : float, default = 0.05
             Length of the pitch analysis window in seconds. The default is 50 milliseconds.  
         step : float, default = 0.005
@@ -399,10 +403,11 @@ def f0_from_harmonics(f_p,i,h,nh):
     return C,mean_f0 
     
 @positive_step
+@auto_f0_range
 def get_f0_acd(y, fs,  f0_range=[60,400], length=0.05, step=0.005, prom=5, min_height = 0.6, test_time=-1, scale=True):
     """Track the fundamental frequency of voicing, using a frequency domain method.
 
-This function implements the 'approximate common denominator' algorithm proposed by Allik, Mihkla and Ross (1984), which was an improvement on the method proposed by Duifhuis, Willems and Sluyter (1982).  The algorithm finds candidate harmonic peaks in the spectrum, and chooses a value of f0 that best predicts the harmonic pattern.  One feature of this method is that it reports a voice quality measure (the difference in the amplitudes of harmonic 1 and harmonic 2).
+This function implements the 'approximate common denominator' algorithm proposed by Allik, Mihkla and Ross (1984), which was an improvement on the method proposed by Duifhuis, Willems and Sluyter (1982).  The algorithm finds candidate harmonic peaks in the spectrum, and chooses a value of f0 that best predicts the harmonic pattern.  A frame needs at least two spectral peaks to be given an f0 value.  One feature of this method is that it reports a voice quality measure (the difference in the amplitudes of harmonic 1 and harmonic 2).
 
 Probability of voicing is given from a logistic regression formula using `rms`, the `h2h1` ratio, and Duifhuis et al.'s harmonicity criterion `C`  to predict the voicing state as determined by EGG data using the function `phonlab.egg_to_oq()` over the 10 speakers in the ASC corpus of Mandarin speech. The prediction of the EGG voicing decision was about 86% correct.
 Allik et al. (1984) used a cutoff of C < 3.5 as a voicing threshold.
@@ -414,7 +419,7 @@ Parameters
     fs : int
         the sampling rate of the audio in **y**.
     f0_range : a list of two integers, default=[60,400]
-        The lowest and highest values to consider in pitch tracking. The algorithm is not particularly sensitive to this parameter, but it can be useful in avoiding pitch-halving or pitch-doubling.
+        The lowest and highest values to consider in pitch tracking. The algorithm is not particularly sensitive to this parameter, but it can be useful in avoiding pitch-halving or pitch-doubling.  If None, it is chosen to suit the talker with `phon.get_f0_range()`.
     length : float, default = 0.05
         Length of the pitch analysis window in seconds. The default is 50 milliseconds.  
     step : float, default = 0.005
@@ -525,8 +530,8 @@ Example
         height = np.min(spec) + min_height * np.abs(np.max(spec)-np.min(spec))  # required height of a peak
         peaks,props = find_peaks(spec, height = height, prominence=prom, distance = min_dist, wlen=dist)
 
-        if len(peaks)>2:  # we did find some harmonics?
-            for p in range(3):  # for each of the first three spectral peaks
+        if len(peaks)>1:  # we did find some harmonics?
+            for p in range(min(3,len(peaks))):  # for each of the first (up to) three spectral peaks
                 for h in range(1,5): # treat it as one of the first four harmonics
                     if (h==p*2): break
                     C,_f0 = f0_from_harmonics(f[peaks],p,h,nh)
