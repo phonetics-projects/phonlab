@@ -62,7 +62,7 @@ def test_gci_tracks_very_low_f0(f0, fs):
 
 
 def test_TVLP_formants_preemph_default():
-    assert inspect.signature(phon.TVLP_formants).parameters["preemph"].default == 0.95
+    assert inspect.signature(phon.TVLP_formants).parameters["preemph"].default == 0.97
 
 
 def test_TVLP_formants_preemph_is_used():
@@ -70,7 +70,7 @@ def test_TVLP_formants_preemph_is_used():
     x = synth_voice(120, [500, 1500, 2500, 3500], [80, 100, 150, 200], fs, dur=0.5)
     kw = dict(order=12, f0median=120, verbose=False)
     default = phon.TVLP_formants(x, fs, **kw)
-    explicit = phon.TVLP_formants(x, fs, preemph=0.95, **kw)
+    explicit = phon.TVLP_formants(x, fs, preemph=0.97, **kw)
     none = phon.TVLP_formants(x, fs, preemph=0, **kw)
     cols = [c for c in default.columns if c.startswith("F")]
     np.testing.assert_array_equal(default[cols].values, explicit[cols].values)

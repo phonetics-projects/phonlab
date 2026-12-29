@@ -8,3 +8,20 @@
     font-size: 90%;
     margin-bottom: 0.809em;
 }
+
+/* Tables with `:class: wrap-table`: the theme keeps every cell on one line, which makes a table
+   with sentences or many columns scroll sideways.  Let the text wrap instead. */
+.rst-content table.docutils.wrap-table th,
+.rst-content table.docutils.wrap-table td {
+    white-space: normal;
+    vertical-align: top;
+    padding: 6px 10px;
+}
+.rst-content table.docutils.wrap-table td p,
+.rst-content table.docutils.wrap-table th p {
+    font-size: 90%;
+}
+.rst-content table.docutils.wrap-table code {
+    white-space: normal;
+    padding: 0 2px;
+}

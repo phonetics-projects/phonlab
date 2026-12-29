@@ -46,15 +46,14 @@ Table of Contents
     :maxdepth: 2
 
     prep_audio
-    chunked_processing
     acoustphon
     articphon
     audphon
     textgrids
     corpora
     util
+    vignettes
     changelog
-
 
 
 Indices and tables

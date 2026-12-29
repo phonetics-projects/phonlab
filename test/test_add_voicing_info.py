@@ -74,3 +74,24 @@ def test_df_from_other_audio(audio, fmts):
     with warnings.catch_warnings():
         warnings.simplefilter('error', UserWarning)
         phon.add_voicing_info(x, fs, fmts)
+
+
+def test_medianF0_uses_voiced_frames(audio):
+    x, fs = audio
+    f0df = phon.get_f0(x, fs)
+    voiced = phon.add_voicing_info(x, fs, f0df)['voiced'].astype(bool)
+    at_80 = phon.VAD(x, fs)
+    at_80 = phon.align_timeseries(f0df, at_80, other_columns=['voiced'])['voiced'].astype(bool)
+    expected = np.nanmedian(f0df.f0[at_80])
+    assert phon.get_medianF0(x, fs) == expected
+    assert phon.get_medianF0(x, fs, df=f0df.rename(columns={'f0': 'F0'})) == expected
+    assert phon.get_medianF0(df=f0df) == np.nanmedian(f0df.f0)
+    assert phon.get_medianF0(df=f0df.assign(voiced=voiced)) == np.nanmedian(f0df.f0[voiced])
+
+
+def test_medianF0_bad_input():
+    with pytest.raises(ValueError):
+        phon.get_medianF0()
+    with pytest.raises(KeyError, match='F0'):
+        phon.get_medianF0(df=pd.DataFrame({'sec': [0.1]}))
+    assert np.isnan(phon.get_medianF0(np.zeros(16000), 16000))

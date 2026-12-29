@@ -3,7 +3,7 @@ from scipy.signal import windows, filtfilt, buttord, butter, sosfiltfilt, argrel
 from pandas import DataFrame
 from ..utils.prep_audio_ import prep_audio
 from ..acoustic.lpc_residual import lpcresidual
-from ..acoustic.vad import VAD
+from ..acoustic.median_f0_ import get_medianF0
 
 DEFAULT_F0MEDIAN = 170   # used when f0median is not given and too little voicing is found in the audio
 MIN_VOICED_FRAMES = 40   # 0.2 s of voiced frames are needed to estimate f0median
@@ -44,15 +44,9 @@ def get_mbs(x,fs, f0median, width = 1.4):
 
     return mbs
 
-def _estimate_f0median(y, fs):
-    """The median f0 of the voiced frames of `y`, or DEFAULT_F0MEDIAN if there are fewer than MIN_VOICED_FRAMES."""
-    frames = VAD(y, fs)
-    f0 = frames.f0[frames.voiced & (frames.f0 > 0)]
-    return float(np.median(f0)) if len(f0) >= MIN_VOICED_FRAMES else DEFAULT_F0MEDIAN
-
 # GCI function
 
-def gci(x,fs,f0median=None, target_fs = 16000, order=None, cthresh=0.0, gain='speech', scale=True, fix_polarity=True, normalize=True, ratioGCI=None):
+def gci(x,fs,f0median=None, target_fs = 16000, order=None, cthresh=0.0, gain='speech', scale=True, fix_polarity=True, normalize=True, ratioGCI=None, f0_range=[63, 400]):
     '''Identify glottal closure instants (GCI).  This function is based on the `sedreams` function (the "SEDREAMS" algorithm of Drugman & Dutoit, 2009) 
 that was published as a Matlab function in the COVAREP repository (Degottex et al., 2014).  (It was called `gci_sedreams()` before version 0.2.0.)   The function also returns f0 and vocal jitter 
 based on the derived GCI estimates.  Two parameters are given here which were not a part of the original 
@@ -87,7 +81,7 @@ Parameters
     fs : int
         sampling rate of **x**
     f0median : float, default = None
-        The median of the fundamental frequency of voicing in **x**.  By default (`None`) it is estimated from the audio: the median of the `f0` values that `VAD()` gives for the frames that it finds to be voiced, or 170 Hz if it finds less than 0.2 s of voicing.  The value that was used is given in `df.attrs['f0median']`.  It sets the length of the window used to smooth the signal into the "mean based signal", the order of the LPC analysis, and (when it is below 100 Hz) the cutoff frequency of the highpass filter applied to the mean based signal.  A wrong value loses closure instants.  Give it for voices outside the 63-400 Hz range of `VAD()`, such as elephant rumbles.  When a long recording is analyzed in chunks, give the same value for every chunk (for example `df.attrs['f0median']` of a representative stretch).
+        The median of the fundamental frequency of voicing in **x**.  By default (`None`) it is estimated from the audio with `get_medianF0()`: the median of the `get_f0()` values in the frames that `VAD()` finds to be voiced, or 170 Hz if there is less than 0.2 s of voicing.  The value that was used is given in `df.attrs['f0median']`.  It sets the length of the window used to smooth the signal into the "mean based signal", the order of the LPC analysis, and (when it is below 100 Hz) the cutoff frequency of the highpass filter applied to the mean based signal.  A wrong value loses closure instants.  For voices outside 63-400 Hz, such as elephant rumbles, give it or set **f0_range**.  When a long recording is analyzed in chunks, give the same value for every chunk (for example `df.attrs['f0median']` of a representative stretch).
     target_fs : int, default=16000
         the sampling rate of the returned residual and mbs waveforms.
     order : int, default = None
@@ -102,11 +96,14 @@ Parameters
     scale : bool, float or None, default = True
         Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  (It is passed to `lpcresidual()` as well.)  **When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.**  This is required because with `normalize=False` `soe` (and `cthresh`) are in the units of the scaled audio; with `scale=True` each chunk would be scaled to its own peak, so the values would differ from chunk to chunk.
     fix_polarity : bool, default = True
-        Passed to `prep_audio()` (through `lpcresidual()`; `gci()` itself does not change the polarity of the audio that it uses for the mean based signal).  With `True` a heuristic inverts the waveform if its largest peak is negative (so that positive pressure is a positive value).  The decision is made on the audio that is passed in, so different chunks of one recording can be treated differently.  When a long recording is analyzed in chunks, set the polarity of the whole recording once (`prep_audio(..., fix_polarity=True)`) and pass `fix_polarity=False` for each chunk.
+        Passed to `prep_audio()`.  With `True` the audio is inverted, if its polarity appears to be inverted, before both the mean based signal and the LPC residual are computed from it (`gci()` expects positive air pressure to be a positive sample value, and finds instants much less accurately in an inverted recording).  The decision is made on the audio that is passed in.  When a long recording is analyzed in chunks, set the polarity of the whole recording once (`prep_audio(..., fix_polarity=True)`) and pass `fix_polarity=False` for each chunk.
     normalize : bool, default = True
         Passed to `lpcresidual()`.  With `True` the LPC residual is divided by its largest absolute value, so that the heights of its peaks (`soe`), and the `cthresh` threshold, are relative to the loudest peak in **x**.  That peak depends on which part of a recording is passed in.  With `False` the residual keeps its level, which is proportional to the level of the audio (with `gain='speech'` it is matched to the level of the speech in each frame), so `soe` is in the units of the audio after scaling, and `cthresh` is in those units too.  (With audio peak-normalized to -1 dBFS the residual peaks are about 1.1 to 1.7 times larger than the audio peak, depending on the recording.)  When a long recording is analyzed in chunks, scale and set the polarity of the whole recording once with `prep_audio()`, then use `scale=None`, `fix_polarity=False` and `normalize=False` for each chunk: the instants and `soe` are then the same as for the whole recording.  The estimate of where the instants fall in each cycle of the mean based signal uses the residual peaks that are above 30% of the largest peak, whatever the level, so it does not depend on `normalize`.  `shimmer` is a ratio of `soe` values, so it is the same either way.
     ratioGCI : float between 0 and 1, default = None
         Where each glottal closure instant is expected to fall within its cycle of the mean based signal, as a proportion of the way from a valley of the signal to the next peak.  The search for the instant in each cycle is a window of 0.3 of a cycle on either side of this position.  By default (`None`) the position is estimated from the audio in **x**, as the median position of the larger peaks of the LPC residual (those above 30% of the largest), or 0.5 if there are none.  The estimate that was used is given in `df.attrs['ratioGCI']` (a float).  When a long recording is analyzed in chunks, the estimate for each chunk is slightly different, and for chunks shorter than about 30 s this moves some of the instants by a few samples.  To get the same instants as for the whole recording, estimate it once (with `gci()` of the whole recording, or of a representative stretch of it, and then `df.attrs['ratioGCI']`) and pass that value for every chunk.
+
+    f0_range : list of two numbers, default = [63, 400]
+        The lowest and highest f0 to consider when **f0median** is estimated (passed to `get_medianF0()`).  It is not used when **f0median** is given.
 
 Returns
 =======
@@ -144,8 +141,7 @@ The example here shows glottal closure instants for a small 40 millisecond windo
     
         example_file = importlib.resources.files('phonlab') / 'data/example_audio/im_twelve.wav'
         x,fs = phon.loadsig(example_file, fs=16000,chansel=[0])
-        f0df = phon.get_f0(x,fs)
-        f0med = np.nanmedian(f0df.f0)
+        f0med = phon.get_medianF0(x,fs)
 
         gci_df, mbs,resid = phon.gci(x,fs,f0med, cthresh = 0.01)
 
@@ -173,11 +169,12 @@ The figure here shows the derived waves used in finding GCIs.  In the top trace,
     '''
     
     y,fs = prep_audio(x,fs,target_fs,preemph=0,
-                      fix_polarity=False,
+                      fix_polarity=fix_polarity,
                       scale=scale, verbose=False)
 
     if f0median is None:
-        f0median = _estimate_f0median(y, fs)
+        f0median = get_medianF0(y, fs, f0_range=f0_range,
+                                min_frames=MIN_VOICED_FRAMES, default=DEFAULT_F0MEDIAN)
 
     # ========================
     # 1. get the mean based signal and find peaks and valleys in it
@@ -204,7 +201,8 @@ The figure here shows the derived waves used in finding GCIs.  In the top trace,
         else: order = low_order-6
             
 
-    resid,fs = lpcresidual(y,fs,target_fs, order = order, gain=gain, scale=scale, fix_polarity=fix_polarity, normalize=normalize)
+    resid,fs = lpcresidual(y,fs,target_fs, order = order, length=0.025, gain=gain, scale=scale,
+                           fix_polarity=False, normalize=normalize)
     
     # ========================
     # 3. set an expectation for the median relative postion of the GCI in the MBS
@@ -248,7 +246,7 @@ The figure here shows the derived waves used in finding GCIs.  In the top trace,
         if peak_resid > cthresh:  # threshold to posit glottal closure
             i = np.argmax(resid[start:stop])
             soe[k] = peak_resid  # strength of excitation = height of residual peak
-            gci[k] = start + i -1
+            gci[k] = start + i
     soe = soe[~np.isnan(soe)]
     gci = gci[~np.isnan(gci)]  # remove rows that didn't get filled
     gci = (gci)/fs

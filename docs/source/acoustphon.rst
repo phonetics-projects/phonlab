@@ -25,6 +25,7 @@ Formant Tracking
 .. autofunction:: phonlab.tvlp_warmup_numba
 .. autofunction:: phonlab.IFC_formants
 .. autofunction:: phonlab.ifc_speaker_params
+.. autofunction:: phonlab.choose_speaker
 .. autofunction:: phonlab.DPPT_formants
 .. autofunction:: phonlab.formant_to_df
 .. autofunction:: phonlab.choose_order
@@ -39,6 +40,7 @@ Pitch Tracking
 .. autofunction:: phonlab.get_f0_shs
 .. autofunction:: phonlab.get_f0_acd
 .. autofunction:: phonlab.get_f0_srh
+.. autofunction:: phonlab.get_medianF0
 .. autofunction:: phonlab.pitch_to_df
 
 Voice Quality

@@ -2,6 +2,7 @@ import numpy as np
 from scipy.signal import iirpeak,filtfilt,windows, convolve, find_peaks
 from scipy import fft
 from ..utils.prep_audio_ import prep_audio
+from ..acoustic.median_f0_ import get_medianF0
 
 def h2h1(resid,fs,f0df,f0med=None,use_ac=True,length=None):
     '''Estimate the amplitude ratio of harmonic 2 and harmonic 1, in decibels.  This function 
@@ -29,8 +30,8 @@ Parameters
     f0df : Dataframe
         A Pandas dataframe produced by one of the get_f0 functions 
     f0med : float, default = None
-        Normally the median f0 is computed from the f0 values in f0df with the 
-        line: `f0med = np.nanmedian(f0df.f0)`, but this parameter lets the user supply an 
+        Normally the median f0 is computed from the f0 values in f0df with 
+        `phon.get_medianF0()` (only the voiced rows, if f0df has a `voiced` column), but this parameter lets the user supply an 
         estimate of the median f0 explicitly.
     use_ac : boolean, default = True
         Following Drugman et al. (2012), the function by default finds H1 and H2 in the spectrum 
@@ -63,9 +64,10 @@ Example
 
         x,fs = phon.prep_audio(x, fs, target_fs=16000, preemph = 0)  # resample, scale
         resid,fs = phon.lpcresidual(x,fs)
-        f0df = phon.get_f0_acd(x,fs)
+        f0df = phon.get_f0(x,fs)
+        f0med = phon.get_medianF0(x,fs,f0df)  # median f0 of the voiced frames
 
-        df = phon.h2h1(resid,fs,f0df)  # <- using information from lpcresidual(), and get_f0_acd()
+        df = phon.h2h1(resid,fs,f0df,f0med=f0med)
 
         # ---- Now plot the results -------
         ret = phon.sgram(x,fs,cmap="Grays") # draw a spectrogram of the sound
@@ -104,7 +106,7 @@ Example
     centers = np.round(sec * fs).astype(int)   # sample at the center of each frame
 
     if f0med==None:
-        f0med = np.nanmedian(f0df.f0)
+        f0med = get_medianF0(df=f0df)
 
     bandwidth = 150  # narrow band around the median f0
     b,a = iirpeak(f0med,f0med/bandwidth,fs=fs)

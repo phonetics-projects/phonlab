@@ -1,23 +1,35 @@
 Processing long audio files in chunks
 =====================================
 
-An interactive application should not make its user wait for a whole recording to be analyzed before it shows
-anything.  This page shows how to scale a long recording once and then analyze it a piece (a "chunk") at a time,
-so that the first results appear quickly and the rest follow.
+With long audio files, an interactive application should not make its
+user wait for a whole recording to be analyzed before it shows
+anything. This page shows how to analyze a long file one piece (a
+"chunk") at a time, so that the first results appear quickly and the
+rest follow.
+
+The illustration shown below compares processing times for a 10 minute
+recording, processed as a whole, versus processed in chunks that are
+10 seconds long.
+
+In many cases audio is more accurately analyzed if it is scaled to an
+appropriate amplitude level, however, if the relative amplitude is of
+interest then the process of scaling the amplitude should be done only
+once for the file before breaking it into chunks for further analysis.
+
 
 Summary
 -------
 
-These rules are enough to write chunked code.  The rest of the page explains them.
+These steps are enough to write chunked code while preserving
+amplitude scaling.  The rest of the page explains them.
 
 1. Scale the **whole** recording once: ``y, fs = phon.prep_audio(x, fs, target_fs=None, fix_polarity=True)``.
-2. Do **not** resample or preemphasize in that step.  Each analysis function does both, on one chunk at a time.
+2. Do **not** resample or preemphasize in step 1.  We will do these more processing intensive operations one chunk at a time.
 3. Cut chunks that overlap.  Start them on whole or half seconds.
-4. Call each analysis function with ``scale=None`` (and ``fix_polarity=False``), where it has those parameters.
-5. Choose once, for the whole recording, every setting that describes the talker or that a function would
-   otherwise estimate from its input, and pass it to every chunk: ``order``, ``f0median``, ``f0_range``,
-   ``deltaF``, ``speaker``, ``ratioGCI``.
-   For ``gci()`` that includes ``f0median``.
+4. Call each analysis function with ``scale=None`` (and ``fix_polarity=False``, where it has that parameter).
+5. Choose once, for the whole recording, settings that describe the talker or that a function would
+   otherwise estimate from its input, and then pass these to every chunk: ``order``, ``f0median``, ``f0_range``,
+   ``deltaF``, ``speaker``.
 6. Add the chunk's start time to ``sec``, and drop the rows that fall in the overlap.
 
 Step by step
@@ -33,19 +45,23 @@ Step by step
     x, fs = phon.loadsig("long_recording.wav", chansel=[0])
     y, fs = phon.prep_audio(x, fs, target_fs=None, fix_polarity=True)
 
-``target_fs=None`` keeps the sampling rate.  Do not leave it out: the default resamples to 32000 Hz.
-``preemph`` is 0 by default; leave it that way, or the audio will be preemphasized twice.  ``prep_audio()`` also
-replaces samples that are exactly zero with very small random noise, so doing this once means that every later
-analysis sees the same samples.
-
-If there is no voicing in the recording, the search for the voiced peak takes longer.  Pass ``peak="absolute"``
-to skip it.
+This prep_audio step is fast because it doesn't have to do very much.
+We save some more intensive operations for the chunk-by-chunk
+processing.  ``target_fs=None`` keeps the sampling rate.  Do not leave
+it out: the default resamples to 32000 Hz.  ``preemph`` is 0 by
+default; leave it that way, to keep the first step quick and to avoid
+accidentally applying preemphasis twice.  By default ``prep_audio()``
+also replaces samples that are exactly zero with very small random
+noise, so doing this once means that every later analysis sees the
+same samples.
 
 2. Cut the recording into overlapping chunks
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Each chunk has a *core*, whose results are kept, and a margin on each side, whose results are thrown away.  The
-margin gives the frames near the edges of the core the same audio that they would have in the whole recording.
+Each chunk has a *core*, whose results are kept, and a margin on each
+side, whose results are thrown away.  The margin gives the frames near
+the edges of the core the same audio that they would have in the whole
+recording.
 
 .. code-block:: python
 
@@ -60,9 +76,10 @@ margin gives the frames near the edges of the core the same audio that they woul
             yield max(0, lo - margin), min(n_samples, hi + margin), lo, hi
             lo = hi
 
-Keep ``core`` and ``pad`` multiples of 0.5 seconds.  Chunks then start at a whole number of samples at any
-analysis rate, and on a frame boundary for the usual steps, so the frames of a chunk are the frames of the whole
-recording.
+Keep ``core`` and ``pad`` multiples of 0.5 seconds.  Chunks then start
+at a whole number of samples at any analysis rate, and on a frame
+boundary for the usual steps, so the frames of a chunk are the frames
+of the whole recording.
 
 3. Analyze each chunk and put the results together
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -85,8 +102,10 @@ recording.
 
     import pandas as pd
 
+    f0_range = [63,400]
+
     def pitch(chunk, fs):
-        return phon.get_f0(chunk, fs, f0_range=[63, 400], scale=None)
+        return phon.get_f0(chunk, fs, f0_range=f0_range, scale=None)
 
     pieces = []
     for df in in_chunks(pitch, y, fs):
@@ -102,10 +121,9 @@ To keep the user interface responsive, run the loop in a background thread or pr
 A setting that is left at a fixed default is the same for every chunk.  Two kinds of setting are not safe:
 
 * **Settings that a function estimates from its input** when you do not give them.  With ``order=-1`` the LPC
-  order is chosen by ``choose_order()``, separately for each chunk.  ``gci()`` estimates ``f0median`` and
-  ``ratioGCI``, and ``TVLP_formants()`` estimates ``f0median``.
+  order is chosen by ``choose_order()``, separately for each chunk.  ``gci()`` estimates ``f0median``, and ``TVLP_formants()`` estimates ``f0median``.
 * **Settings that you estimate from the audio**, such as ``f0median`` or ``deltaF`` in
-  ``DPPT_formants()``.  Estimate them once, not once per chunk, or leave them at their defaults.
+  ``DPPT_formants()``.  We usually want to estimate these once for talker, not once per chunk.
 
 .. code-block:: python
 
@@ -116,14 +134,12 @@ A setting that is left at a fixed default is the same for every chunk.  Two kind
     def formants(chunk, fs):
         return phon.LPC_formants(chunk, fs, order=order, scale=None)
 
-    # f0median and ratioGCI for gci(): estimate them from the first chunk
+    # f0median for gci(): estimate them from the first chunk
     start, stop, lo, hi = next(chunk_spans(len(y), fs))
-    options = dict(scale=None, fix_polarity=False, normalize=False)
-    first = phon.gci(y[start:stop], fs, **options)[0]
-    f0median, ratio = first.attrs["f0median"], first.attrs["ratioGCI"]
+    f0median = phon.get_medianF0(y[start:stop], fs, scale=None)
 
     def closures(chunk, fs):
-        return phon.gci(chunk, fs, f0median=f0median, ratioGCI=ratio, **options)[0]
+        return phon.gci(chunk, fs, f0median=f0median, scale=None, normalize=False)[0]
 
 Results that are not a DataFrame
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -145,18 +161,21 @@ How much time does it save?
 
 What the user of an interactive application notices is the time until the first results appear.
 
-``TVLP_formants()`` and ``IFC_formants()`` use code that is compiled (or loaded from a cache) the first time it
-runs, which can take several seconds.  Do that when the application starts, so that the first chunk does not
-have to wait for it:
+``TVLP_formants()`` and ``IFC_formants()`` use code that is compiled
+(or loaded from a cache) the first time it runs, which can take
+several seconds.  Do that when the application starts, so that the
+first chunk does not have to wait for it:
 
 .. code-block:: python
 
     phon.tvlp_warmup_numba()
     phon.ifc_warmup_numba()
 
-The times below are for a 10 minute recording sampled at 44100 Hz, measured on an Apple M1 Pro computer, with 10 second
-chunks and 0.5 second margins, after the compiled code had been loaded.  "First results" includes the 0.14 s
-that it takes to scale the whole recording.  Your times will differ.
+The times below are for a 10 minute recording sampled at 44100 Hz,
+measured on an Apple M1 Pro computer, with 10 second chunks and 0.5
+second margins, after the compiled code had been loaded.  "First
+results" includes the 0.14 s that it takes to scale the whole
+recording.  Your times will differ.
 
 .. list-table::
    :header-rows: 1
@@ -199,17 +218,21 @@ that it takes to scale the whole recording.  Your times will differ.
      - 0.16 s
      - 1.5 s
 
-The first results arrive in under 1.5 seconds in every case, between 8 and 140 times sooner than the whole
-analysis.  The total time is usually a little longer in chunks, because the margins are analyzed twice.
-``get_f0()`` and ``TVLP_formants()`` were faster in chunks.  Resampling one chunk at a time is a small part of
-the gain: resampling the whole recording takes a fraction of a second.
+The first results arrive in under 1.5 seconds in every case, many
+times faster than the whole analysis.  The total time is usually a
+little longer in chunks, because the margins are analyzed twice, and
+there are more calls to prep_audio() when resampling or preemphasis
+are needed and done on a chunk by chunk basis.
+
 
 Which functions need the whole recording to be scaled first?
 ------------------------------------------------------------
 
-By default most analysis functions scale their input to its own peak.  Applied to chunks, that gives each chunk a
-different gain, so anything that depends on level jumps at the chunk boundaries.  Scale the whole recording once
-(step 1) and pass the options in this table.
+By default most analysis functions scale their input to its own peak.
+Applied to chunks, that gives each chunk a different gain, so anything
+that depends on level will show a discontinuity at the chunk
+boundaries.  Scale the whole recording once (step 1) and pass the
+options that are shown in this table.
 
 .. list-table::
    :header-rows: 1
@@ -218,13 +241,16 @@ different gain, so anything that depends on level jumps at the chunk boundaries.
    * - Function
      - Pass to each chunk
      - What depends on the level
-   * - ``get_f0()``, ``get_f0_acd()``, ``get_f0_shs()``
+   * - | ``get_f0()``, ``get_f0_acd()``,
+       | ``get_f0_shs()``
      - ``scale=None``
      - the ``rms`` column
    * - ``get_f0_srh()``
      - ``scale=None, fix_polarity=False``
      - the ``rms`` column
-   * - ``CPP()``, ``VAD()``, ``cepstral_smooth()``, ``amplitude_envelope()``
+   * - | ``CPP()``, ``VAD()``,
+       | ``cepstral_smooth()``,
+       | ``amplitude_envelope()``
      - ``scale=None``
      - the returned levels
    * - ``HNR()``
@@ -236,23 +262,27 @@ different gain, so anything that depends on level jumps at the chunk boundaries.
    * - ``sgram()``
      - ``scale=None``
      - the dB levels
-   * - ``Audspec.make_zgram()``, ``vocode()``
+   * - | ``Audspec.make_zgram()``,
+       | ``vocode()``
      - ``scale=None``
-     - the output level (not tested in chunks)
+     - | the output level
+       | (not tested in chunks)
    * - ``RLPC_formants()``
      - ``scale=None, fix_polarity=False``
      - the ``gain`` column
    * - ``nasality()``
-     - ``scale=None, fix_polarity=False`` (and ``calibration="fixed"``)
+     - | ``scale=None, fix_polarity=False``
+       | (and ``calibration="fixed"``)
      - the ``gain`` column
    * - ``lpcresidual()``
      - ``scale=None, fix_polarity=False, normalize=False``
      - the residual
    * - ``gci()``
-     - ``scale=None, fix_polarity=False, normalize=False, f0median=..., ratioGCI=...``
+     - | ``scale=None, normalize=False, f0median=...``
      - ``soe``
 
-These give frequencies that do not depend on the level, but still pass the options shown, to avoid needless work:
+These give frequencies that do not depend on the level, but still pass
+the options shown, to avoid needless work:
 
 .. list-table::
    :header-rows: 1
@@ -265,7 +295,7 @@ These give frequencies that do not depend on the level, but still pass the optio
    * - ``TVLP_formants()``
      - ``scale=None, fix_polarity=False, order=...``, one value of ``f0median``
    * - ``IFC_formants()``
-     - one value of ``speaker``.  It has no ``scale`` parameter.
+     - one value of ``speaker`` (not -1; ``choose_speaker()`` returns one).  It has no ``scale`` parameter.
    * - ``DPPT_formants()``
      - one value of ``deltaF``.  It has no ``scale`` parameter.
 
@@ -289,20 +319,28 @@ whole and in 5 second chunks with 0.5 second margins, using the options above.
 
    * - Function
      - Chunked compared with whole
-   * - ``get_f0()``, ``get_f0_acd()``, ``get_rms()``, ``CPP()``, ``HNR()``, ``mfcc()``, ``cepstral_smooth()``,
-       ``amplitude_envelope()``, ``compute_cepstrogram()``, ``compute_sgram()``, ``compute_mel_sgram()``,
-       ``IFC_formants()``, ``LPC_formants()``, ``RLPC_formants()``, ``DPPT_formants()``, ``lpcresidual()``,
-       ``gci()``, ``TVLP_formants(qcp=False, f0median=...)``
+   * - | ``get_f0()``, ``get_f0_acd()``, ``get_rms()``,
+       | ``CPP()``, ``HNR()``, ``mfcc()``,
+       | ``cepstral_smooth()``, ``amplitude_envelope()``,
+       | ``compute_cepstrogram()``, ``compute_sgram()``,
+       | ``compute_mel_sgram()``, ``IFC_formants()``,
+       | ``LPC_formants()``, ``RLPC_formants()``,
+       | ``DPPT_formants()``, ``lpcresidual()``, ``gci()``,
+       | ``TVLP_formants(qcp=False, f0median=...)``
      - the same (within rounding)
    * - ``get_f0_shs()``
      - same ``f0``; ``shr`` differs by up to 0.012 in under 1% of frames
    * - ``get_f0_srh()``
-     - under 1% of frames differ, some with a different ``f0``: it uses the median F0 of its input
+     - | under 1% of frames differ, some with a different ``f0``:
+       | it uses the median F0 of its input
    * - ``VAD()``
-     - same voicing decisions; small differences in ``probv`` and ``amp`` in a few percent of frames
+     - | same voicing decisions; small differences in ``probv`` and
+       | ``amp`` in a few percent of frames
    * - ``nasality()``
-     - formants the same; ``nas_index``, which is smoothed over its input, typically differs by 0.001 (at most about 0.02)
+     - | formants the same; ``nas_index``, which is smoothed over its
+       | input, typically differs by 0.001 (at most about 0.02)
    * - ``TVLP_formants()`` (default ``qcp=True``)
-     - **differs.**  After the first chunk, F2 differed by about 35 Hz in the median frame.  Its ``gci()`` step
-       estimates ``ratioGCI`` from each chunk and ``TVLP_formants()`` has no parameter to fix it.  Use
-       ``qcp=False``, with one value of ``f0median``, if chunked and whole-file results must agree.
+     - | **differs.**  After the first chunk, F2 differed by about 35 Hz in the
+       | median frame.  Its ``gci()`` step estimates ``ratioGCI`` from each chunk
+       | and ``TVLP_formants()`` has no parameter to pass this in.  Use ``qcp=False``,
+       | with one value of ``f0median``, if chunked and whole-file results must agree.

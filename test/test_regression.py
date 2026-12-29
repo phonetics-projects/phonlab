@@ -29,11 +29,13 @@ GOLDEN = Path(__file__).parent / "golden"
 # sine_synth, compute_cepstrogram, nasality and TVLP_formants, so allow 10x that.
 RTOL, ATOL = 1e-3, 1e-6
 # Cases that need a looser (rtol, atol) than the default, for values that are near zero or are sensitive to
-# rounding.  The differences that CI saw are in parentheses.
+# rounding.  The differences that CI saw are in parentheses.  A "name.key" entry applies to one output of a case.
 TOLERANCES = {
     "sine_synth": (RTOL, 5e-5),       # waveform samples near zero (1.3e-5)
     "cepstral_smooth": (RTOL, 2e-5),  # cepstral values near zero (3.8e-6)
     "RLPC_formants": (RTOL, 1e-3),    # LPC coefficients after the iterative reweighting (2.6e-4)
+    # TVLP bandwidths can be near 0 Hz (a pole almost on the unit circle), where rtol allows nothing (4.8e-3 Hz)
+    **{f"TVLP_formants.r.BW{i}": (RTOL, 0.05) for i in range(1, 5)},
 }
 MAX_STORED = 2000
 SR_NYQ = 6000  # Nyquist frequency of the 12 kHz formant analyses
@@ -178,8 +180,8 @@ def test_golden(name, request):
         expected = {k: g[k] for k in g.files}
 
     assert set(result) == set(expected), "output structure changed"
-    rtol, atol = TOLERANCES.get(name, (RTOL, ATOL))
     for k, exp in expected.items():
+        rtol, atol = TOLERANCES.get(f"{name}.{k}", TOLERANCES.get(name, (RTOL, ATOL)))
         got = result[k]
         assert got.shape == exp.shape, f"{k}: shape {got.shape} != {exp.shape}"
         if exp.dtype.kind in "fiu" and got.dtype.kind in "fiu":

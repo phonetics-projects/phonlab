@@ -11,6 +11,10 @@ Scores follow Drugman & Dutoit: of the reference cycles, the share with exactly 
 (identification), none (miss) or several (false alarm), and the share of all cycles that have one instant within
 0.25 ms of the reference (hit).  The delay from the glottis to the microphone is taken from the values that gci()
 uses now, one delay for each speaker.
+
+The "gloat" settings are those of SEDREAMS_GCIDetection.m in Drugman's GLOAT toolbox, where they differ from
+gci(): the search range around ratioGCI, the threshold on residual peaks, no threshold on the mean-based signal,
+the smoothing width, the high-pass filter and the LPC residual.
 """
 import argparse
 import glob
@@ -21,12 +25,16 @@ import warnings
 from multiprocessing import Pool
 
 import numpy as np
-from scipy.signal import argrelmax, argrelmin, butter, buttord, filtfilt, find_peaks, sosfiltfilt, windows
+from scipy.linalg import solve_toeplitz
+from scipy.signal import (argrelmax, argrelmin, butter, buttord, ellip, ellipord, filtfilt, find_peaks, lfilter,
+                          sosfiltfilt, windows)
 
 import phonlab as phon
 
 FS = 16000
-BASE = dict(mbs_th=0.3, resid_th=0.3, window=0.3, width=1.4, passband=50.0, order=None, ratio=None, f0="file")
+BASE = dict(mbs_th=0.3, resid_th=0.3, window=0.3, width=1.4, passband=50.0, order=None, ratio=None, f0="file",
+            after=None, highpass="butter", resid="phonlab")
+GLOAT = dict(mbs_th=-np.inf, resid_th=0.4, window=0.25, after=0.35, width=1.6, highpass="ellip", resid="gloat")
 SWEEP = dict(mbs_th=[-1.0, 0.0, 0.05, 0.1, 0.2, 0.4, 0.5],
              resid_th=[0.05, 0.1, 0.2, 0.4, 0.5],
              window=[0.15, 0.2, 0.25, 0.35, 0.4, 0.45],
@@ -34,7 +42,10 @@ SWEEP = dict(mbs_th=[-1.0, 0.0, 0.05, 0.1, 0.2, 0.4, 0.5],
              passband=[20.0, 35.0, 70.0, 100.0],
              order=[10, 12, 14, 16, 18, 20],
              ratio=[0.2, 0.3, 0.4, 0.5, 0.6],     # a fixed ratioGCI instead of the estimate
-             f0=[170.0])                           # gci()'s default f0median instead of the file's
+             f0=[170.0],                           # gci()'s default f0median instead of the file's
+             after=[0.35, 0.4],                    # search further after ratioGCI than before it
+             highpass=["ellip"],
+             resid=["gloat"])
 
 
 def egg_closures():
@@ -48,17 +59,37 @@ def egg_closures():
     return lambda egg, fs: ns["egg_to_oq"](egg, fs)[1] / fs
 
 
-def mean_based_signal(y, f0, width, passband):
+def mean_based_signal(y, f0, width, passband, highpass):
     """get_mbs() of gci.py, with its two constants as arguments."""
     half = round(0.5 * width * round(FS / f0))
     mbs = filtfilt(windows.blackman(2 * half + 1), 1, y)
     band = min(passband, 0.5 * f0)
-    n, wp = buttord(band, 0.6 * band, 3, 60, fs=FS)
-    mbs = sosfiltfilt(butter(n, wp, "hp", output="sos", fs=FS), mbs)
+    if highpass == "ellip":
+        n, wp = ellipord(band, 0.6 * band, 3, 60, fs=FS)
+        mbs = sosfiltfilt(ellip(n, 3, 60, wp, "hp", output="sos", fs=FS), mbs)
+    else:
+        n, wp = buttord(band, 0.6 * band, 3, 60, fs=FS)
+        mbs = sosfiltfilt(butter(n, wp, "hp", output="sos", fs=FS), mbs)
     return mbs / np.max(np.abs(mbs))
 
 
-def instants(mbs, resid, mbs_th, resid_th, window, ratio):
+def gloat_residual(y):
+    """GetLPCresidual.m of GLOAT: autocorrelation LPC, 25 ms Hann frames every 5 ms, order fs/1000 + 2."""
+    length, hop, order = round(0.025 * FS), round(0.005 * FS), FS // 1000 + 2
+    y = np.asarray(y, dtype=float)
+    hann = np.hanning(length + 3)[1:-1]
+    res = np.zeros(len(y))
+    for start in range(0, len(y) - length - 1, hop):
+        seg = y[start:start + length + 1] * hann
+        if not np.any(seg):
+            continue
+        r = np.correlate(seg, seg, "full")[length:length + order + 1]
+        e = lfilter(np.concatenate([[1.0], solve_toeplitz(r[:-1], -r[1:])]), 1.0, seg)
+        res[start:start + length + 1] += e * np.sqrt(np.sum(seg**2) / np.sum(e**2))
+    return res / np.max(np.abs(res))
+
+
+def instants(mbs, resid, mbs_th, resid_th, window, ratio, after):
     """Steps 3 and 4 of gci(): estimate ratioGCI, then take the residual peak of each cycle."""
     imax = argrelmax(mbs)[0]
     imin = argrelmin(mbs)[0]
@@ -73,12 +104,13 @@ def instants(mbs, resid, mbs_th, resid_th, window, ratio):
         rel = rel[(mbs[imax[q]] > mbs_th) & (rel > 0) & (rel < 1)]
         ratio = np.median(rel) if len(rel) else 0.5
     found = []
+    after = window if after is None else after
     for k in range(min(len(imin), len(imax))):
         t = imax[k] - imin[k]
         start = max(imin[k] + round((ratio - window) * t), 1)
-        stop = min(imin[k] + round((ratio + window) * t), len(resid))
+        stop = min(imin[k] + round((ratio + after) * t), len(resid))
         if start < stop and resid[start:stop].max() > 0.0:
-            found.append(start + np.argmax(resid[start:stop]) - 1)
+            found.append(start + np.argmax(resid[start:stop]))
     return np.array(found) / FS
 
 
@@ -106,12 +138,15 @@ class Recording:
         if order is None:    # as in gci()
             low = FS // 1000 + 2
             order = low if f0 < 190 else low - 2 if f0 < 250 else low - 4 if f0 < 300 else low - 6
-        km, kr = ("mbs", f0, p["width"], p["passband"]), ("resid", order)
+        km, kr = ("mbs", f0, p["width"], p["passband"], p["highpass"]), ("resid", order, p["resid"])
         if km not in self.cache:
-            self.cache[km] = mean_based_signal(self.y, f0, p["width"], p["passband"])
+            self.cache[km] = mean_based_signal(self.y, f0, p["width"], p["passband"], p["highpass"])
         if kr not in self.cache:
-            self.cache[kr] = phon.lpcresidual(self.y, FS, FS, order=order, scale=True)[0]
-        return instants(self.cache[km], self.cache[kr], p["mbs_th"], p["resid_th"], p["window"], p["ratio"])
+            self.cache[kr] = (gloat_residual(self.y) if p["resid"] == "gloat"
+                              else phon.lpcresidual(self.y, FS, FS, order=order, length=0.025, scale=True,
+                                                    fix_polarity=False)[0])
+        return instants(self.cache[km], self.cache[kr], p["mbs_th"], p["resid_th"], p["window"], p["ratio"],
+                        p["after"])
 
 
 def errors_to_reference(ref, found, delay):
@@ -185,10 +220,10 @@ def main():
         split["dev"].append(files[::step][:a.files])
         split["test"].append(files[step // 2::step][:a.files])
 
-    settings = {"now": {}}
+    settings = {"now": {}, "gloat": GLOAT}
     for key, values in SWEEP.items():
         for v in values:
-            settings[f"{key} = {v:g}"] = {key: v}
+            settings[f"{key} = {v}"] = {key: v}
     with Pool(a.jobs) as pool:
         out = pool.map(speaker, [(f, settings, None, False) for f in split["dev"]], chunksize=1)
         dev, delays = [o[0] for o in out], [o[1] for o in out]
@@ -200,10 +235,10 @@ def main():
         for key, values in SWEEP.items():
             if key in ("ratio", "f0"):
                 continue
-            top = max((f"{key} = {v:g}" for v in values), key=hits.get)
+            top = max((f"{key} = {v}" for v in values), key=hits.get)
             if hits[top] > hits["now"] + 0.002:        # worth at least 0.2 points
                 best.update(settings[top])
-        combos = {"now": {}, f"combined {best}": best, "combined, no mbs threshold": {**best, "mbs_th": -1.0},
+        combos = {"now": {}, "gloat": GLOAT, f"combined {best}": best, "combined, no mbs threshold": {**best, "mbs_th": -1.0},
                   "no mbs threshold": {"mbs_th": -1.0}}
         out = pool.map(speaker, [(f, combos, d, False) for f, d in zip(split["test"], delays)], chunksize=1)
         table([o[0] for o in out], f"test: other files ({sum(map(len, split['test']))} files)")

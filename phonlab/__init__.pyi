@@ -59,6 +59,9 @@ __all__ += ["get_rms",
             "get_f0_srh", 
             "get_f0_acd"]
 
+from .acoustic.median_f0_ import get_medianF0
+__all__ += ["get_medianF0"]
+
 from .acoustic.vad import VAD
 __all__ += ["VAD"]
 
@@ -89,6 +92,9 @@ __all__ += ["formant_to_df",
 
 from .acoustic.track_formants_ import track_formants
 __all__ += ["track_formants"]
+
+from .acoustic.choose_speaker_ import choose_speaker
+__all__ += ["choose_speaker"]
 
 from .acoustic.ifc_formant import IFC_formants, ifc_speaker_params, ifc_warmup_numba
 __all__ += ["IFC_formants",

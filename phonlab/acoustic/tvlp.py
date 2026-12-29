@@ -3,7 +3,8 @@ import numpy as np
 import pandas as pd
 from numba import jit, prange
 from ..utils.prep_audio_ import prep_audio
-from ..acoustic.gci import gci, _estimate_f0median
+from ..acoustic.gci import gci, MIN_VOICED_FRAMES, DEFAULT_F0MEDIAN
+from ..acoustic.median_f0_ import get_medianF0
 from ..acoustic.choose_order_ import choose_order
 from ..utils.validate import positive_step, step_samples
 
@@ -456,7 +457,7 @@ def tvlp_batch(x, fs, frame_length, p, q, norm, qcp=True,
         # gain=None keeps the results of 0.1.0.  (With the default gain='speech' the glottal closure instants of the synthetic
         # very low pitched rumble in test_tvlp_low_frequency.py are as good or better, but one of them moves by 17 ms and
         # the median F4 of the TVLP analysis moves from 680 to 758 Hz, so TVLP's results are sensitive to a few instants.)
-        gci_df,mbs,resid = gci(x,fs,f0median, target_fs=fs,order=None,cthresh=0.0, gain=None, scale=scale, fix_polarity=fix_polarity)
+        gci_df,mbs,resid = gci(x,fs,f0median, target_fs=fs,order=None,cthresh=0.0, gain=None, scale=scale, fix_polarity=False)   # the polarity was set by TVLP_formants()
         w = qcp_wt(x, gci_df['sec'], fs)
     else:
         w = np.ones(len(x), dtype=np.float32)
@@ -489,7 +490,7 @@ def tvlp_batch(x, fs, frame_length, p, q, norm, qcp=True,
     return all_ak
 
 
-def qcp_wt(x, gci, fs, DQ=0.7, PQ=0.05, d=0.00001, Nramp=4):
+def qcp_wt(x, gci, fs, DQ=0.8, PQ=0.05, d=0.00001, Nramp=None):
     """
     Create a pitch-synchronous weight function for x
     
@@ -501,14 +502,16 @@ def qcp_wt(x, gci, fs, DQ=0.7, PQ=0.05, d=0.00001, Nramp=4):
         Glottal Closure Instants in seconds
     fs : int
         Sampling rate in Hz
-    DQ : float, default = 0.7
+    DQ : float, default = 0.8
         Duration quotient (from 0 to 1)
     PQ : float, default = 0.05
         Position Quotient (from 0 to 1)
     d : float, default = 0.00001
         Minimum value of the weight function
-    Nramp : int, default = 4
-        Length of the linear ramp (in samples)
+    Nramp : int, default = None
+        Length of the linear ramp (in samples).  None gives 0.375 ms at **fs**.
+
+    The default DQ, PQ, d and ramp length are those of Gowda et al. (2020).
    
     Returns:
     --------
@@ -516,6 +519,8 @@ def qcp_wt(x, gci, fs, DQ=0.7, PQ=0.05, d=0.00001, Nramp=4):
         Weight function of length N
     """
     N = len(x)
+    if Nramp is None:
+        Nramp = round(0.000375 * fs)
     
     # Convert GCI from time (seconds) to sample indices
     gci_ins = np.round(np.array(gci) * fs).astype(int)
@@ -627,9 +632,9 @@ def tvlp_warmup_numba(verbose=True):
     
 
 @positive_step
-def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3, 
-                  norm='l2', qcp=True, step=0.01, nformants=4, f0median=None, preemph=0.95,
-                  min_freq=None, max_bandwidth=800, use_parallel=False, verbose=False, scale=True, fix_polarity=True):
+def TVLP_formants(x, fs, tf = 4000, order=None, length=0.1, q=3, 
+                  norm='l2', qcp=True, step=0.01, nformants=4, f0median=None, preemph=0.97,
+                  min_freq=None, max_bandwidth=None, use_parallel=False, verbose=False, scale=True, fix_polarity=True, f0_range=[63, 400]):
     """
     This formant tracking function implements the time-varying, pitch synchronous, method that was described by Gowda et al. (2020).  The most important innovation of this method is that it smooths the Linear Prediction coefficients over time, providing a continuity constraint at the level of the LP coefficients. The second most important feature of the method is that (like Robust LPC) the method can optionally weight the audio samples pitch synchronously so the LP coefficients are calculated from the glottal closed phase where the assumptions of LPC analysis are better met.  The third innovation, which also seems to be both the most computationally costly and least important for good formant tracking, is that the LP coefficients can be calculated minimizing the L1 (city-block) norm rather than the default L2 norm (Euclidean distance).  The L1 norm is much slower than the L2 norm and results in almost no change in the derived formant frequencies.   
 
@@ -641,10 +646,10 @@ def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3,
         a one-dimensional array of audio samples
     fs : int
         Sampling frequency of **x** in Hz 
-    tf : int, default = 6000
-        Top frequency.  The signal will be resampled to tf*2.  The LPC poles are spread across the whole band from 0 to **tf**, so **tf** should not be much higher than the highest formant of interest.  The default is suitable for adult speech.
-    order : int, default = -1
-        The number of LPC coefficients to use -- the 'order' of the LPC filter.  If this parameter is -1 then we will use `phon.choose_order()` to determine the best value for this parameter.  `choose_order()` assumes speech, so for other vocalizations set the order directly.
+    tf : int, default = 4000
+        Top frequency.  The signal will be resampled to tf*2.  The LPC poles are spread across the whole band from 0 to **tf**, so **tf** should not be much higher than the highest formant of interest.  The default, which is the band that Gowda et al. used, is suitable for measuring F1-F3 of adult speech.  With it F4 is often missing or unreliable; if you need F4 use a higher **tf** (such as 6000).
+    order : int, default = None
+        The number of LPC coefficients to use -- the 'order' of the LPC filter.  By default (`None`) it is 8 when **tf** is 4000, and otherwise it is chosen with `phon.choose_order()`, as it also is when this parameter is -1.  `choose_order()` tends to choose too high an order for a **tf** of 4000, and it assumes speech, so for other vocalizations set the order directly.
     length : float, default 0.1 = 100ms
         Duration of each frame in seconds.  With `qcp=True` the frame must have at least two glottal pulses in it, so if `length` is shorter than
         two periods of `f0median` (2/f0median seconds) a warning is given and that length is used.  Gowda et al.'s tests found that 100ms provides the most accurate formant measurements.  For voices with very low F0 (such as elephant rumbles), a longer frame may be needed so that each frame contains several glottal cycles.
@@ -659,13 +664,13 @@ def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3,
     nformants : int, default=4
         Number of formants to extract
     f0median : float, default=None
-        This is an estimate of the median F0 value to expect in the signal being analyzed.  By default (`None`) it is estimated from **x** as `gci()` does it: the median f0 of the frames that `VAD()` finds to be voiced, or 170 Hz if it finds less than 0.2 s of voicing.  The value that was used is returned in `df.attrs['f0median']`.  Give it for voices outside the 63-400 Hz range of `VAD()`, and give the same value for every chunk of a long recording.  This parameter is used in the pitch synchronous method (i.e. when `qcp` is **True**) to guide the algorithm's expectation for finding glottal closure intervals.  It is important to get this approximately correct. Unless **min_freq** is given, it is also the lowest frequency that will be reported as a formant.
-    preemph : float, default=0.95
+        This is an estimate of the median F0 value to expect in the signal being analyzed.  By default (`None`) it is estimated from **x** with `get_medianF0()`, as `gci()` does it: the median of the `get_f0()` values in the frames that `VAD()` finds to be voiced, or 170 Hz if there is less than 0.2 s of voicing.  The value that was used is returned in `df.attrs['f0median']`.  For voices outside 63-400 Hz give it or set **f0_range**, and give the same value for every chunk of a long recording.  This parameter is used in the pitch synchronous method (i.e. when `qcp` is **True**) to guide the algorithm's expectation for finding glottal closure intervals.  It is important to get this approximately correct. Unless **min_freq** is given, it is also the lowest frequency that will be reported as a formant.
+    preemph : float, default=0.97
         Pre-emphasis factor applied to the signal before analysis (see `phon.prep_audio()`). Use a smaller value, or 0 for no pre-emphasis, when the formants of interest are at very low frequencies, because pre-emphasis attenuates the lowest part of the spectrum.
     min_freq : float, default=None
         The lowest frequency (in Hz) that will be reported as a formant.  If None, **f0median** is used.  Set this below the lowest expected formant when F1 may be close to F0, because a resonance below **min_freq** is not reported and the higher formants then move down a column (F2 is reported as F1, and so on).
-    max_bandwidth : float, default=800
-        Maximum formant bandwidth in Hz, formants with bandwidth greater than this are rejected.
+    max_bandwidth : float, default=None
+        Maximum formant bandwidth in Hz, formants with bandwidth greater than this are rejected.  By default (`None`) there is no limit.
     use_parallel : bool, default=False
         Try to use parallel processing for formant extraction.
         Note: Usually doesn't work in Jupyter notebooks, set to False for notebooks
@@ -675,6 +680,8 @@ def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3,
         Passed to `prep_audio()`. 
     fix_polarity : bool, default = True
         Passed to `prep_audio()` When a long recording is analyzed in chunks, set the polarity of the whole recording once (`prep_audio(..., fix_polarity=True)`) and pass `fix_polarity=False` for each chunk.
+    f0_range : list of two numbers, default = [63, 400]
+        The lowest and highest f0 to consider when **f0median** is estimated (passed to `get_medianF0()`).  It is not used when **f0median** is given.
     
     Returns
     =======
@@ -695,7 +702,8 @@ def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3,
     """
 
     if f0median is None:
-        f0median = _estimate_f0median(x, fs)
+        f0median = get_medianF0(x, fs, f0_range=f0_range,
+                                min_frames=MIN_VOICED_FRAMES, default=DEFAULT_F0MEDIAN)
 
     if qcp and length < 2.0/f0median:
         # the pitch-synchronous analysis needs at least two glottal pulses in each frame
@@ -713,7 +721,12 @@ def TVLP_formants(x, fs, tf = 6000, order=-1, length=0.1, q=3,
                        verbose = verbose)
     frame_length_samples = round(length * fs)  # must match prep_audio()'s pad_to rounding, or the reshape in tvlp_batch() breaks
 
-    p=order
+    if max_bandwidth is None:
+        max_bandwidth = np.inf
+
+    p = order
+    if p is None:
+        p = 8 if tf == 4000 else -1
     if p<0:  # guess the correct LPC order
         p = choose_order(x,fs,verbose=verbose)
         if verbose:

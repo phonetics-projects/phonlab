@@ -4,6 +4,7 @@ import warnings
 
 import numpy as np
 from scipy.signal import resample_poly
+from scipy.stats import skew
 
 # peak amplitude (as a fraction of full scale, 1.0) that scale=True normalizes to: -1 dBFS
 DEFAULT_PEAK = 0.89125
@@ -16,6 +17,24 @@ VOICED_THRESHOLD = 0.8    # VAD() probability of voicing that counts as voiced
 VOICED_MIN_FRAMES = 8     # consecutive voiced frames (40 ms) needed within 50 ms of the peak
 VOICED_MAX_TRIES = 40     # candidates examined before giving up
 _search = threading.local()   # .active is True (in this thread) while _voiced_peak() is running VAD()
+
+
+# the audio is inverted only when the skewness of its first difference is clearly negative: values near zero,
+# which some recordings have, say nothing about the polarity
+POLARITY_SKEW = -0.1
+
+
+def _is_inverted(x):
+    """True if the polarity of the audio in `x` appears to be inverted.
+
+    At glottal closure air pressure changes quickly, so in speech with the usual polarity (positive pressure is a
+    positive sample value) the first difference of the signal has larger excursions upward than downward: its
+    skewness is positive.
+    """
+    d = np.diff(np.asarray(x, dtype=np.float64))
+    if d.size < 3 or np.ptp(d) == 0:
+        return False
+    return bool(skew(d) < POLARITY_SKEW)
 
 
 def _voiced_peak(x, fs):
@@ -113,6 +132,9 @@ Parameters
 
     fix_polarity: boolean, default = False
         Apply a heuristic to ensure that positive pressure in an acoustic waveform is represented as a positive value.
+        The waveform is inverted if the skewness of its first difference is below -0.1, because in speech the
+        fastest changes (at glottal closure) are upward.  When the evidence is weak the audio is left as it is.  It was tested on speech, and is not reliable for
+        other kinds of sound.
 
     outtype : string {"float", "int"}, default = "float"
         The "int" waveform is 16 bit integers - in the range from [-32768, 32767].
@@ -182,7 +204,7 @@ Take the right channel, and resample to 16,000 Hz
     if fix_polarity:
         if verbose:
             print("Prep Audio: setting the polarity of the signal")
-        if (np.max(x2) + np.min(x2)) < 0:  x2 = -x2   #  set the polarity of the signal
+        if _is_inverted(x2):  x2 = -x2   #  set the polarity of the signal
         
     if scale is not None:
         if isinstance(scale, (bool, np.bool_)):   # scale=True or scale=False

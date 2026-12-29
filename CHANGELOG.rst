@@ -35,15 +35,34 @@ The docs for the newest release are at https://phonlab.readthedocs.io/en/stable/
 Breaking changes
 ~~~~~~~~~~~~~~~~
 
-* **gci() estimates f0median when it is not given.**  The default was 170 Hz; it is now the median f0 of the voiced
-  frames found by ``VAD()`` (170 Hz if there is less than 0.2 s of voicing), so results change for calls without
+* **gci() estimates f0median when it is not given.**  The default was 170 Hz; it is now measured with ``get_medianF0()``,
+  the median ``get_f0()`` value in the voiced frames found by ``VAD()`` (170 Hz if there is less than 0.2 s of voicing), so results change for calls without
   ``f0median``.  Against EGG recordings of 10 speakers, leaving it at 170 Hz missed about 1 cycle in 10; with a
   measured value about 1 in 100.  The value used is in ``df.attrs['f0median']``.  Pass it for every chunk when a
   recording is analyzed in chunks.
 * **TVLP_formants() estimates f0median when it is not given**, as ``gci()`` does, where the default was 200 Hz.
   The value is also the default ``min_freq``, so results change for calls without ``f0median``.  On the VTR
   database the mean relative error of F1-F3 in vowels went from 9.5% to 9.2%.  The value used is in
-  ``df.attrs['f0median']``; pass it for every chunk when a recording is analyzed in chunks.
+  ``df.attrs['f0median']``; pass it for every chunk when a recording is analyzed in chunks.  Both functions have
+  a new ``f0_range`` argument for the estimate.
+* **The polarity heuristic of prep_audio() is new** (``fix_polarity=True``).  The audio is inverted if the skewness
+  of its first difference is below -0.1; it was inverted if its largest peak was negative.  On 320 recordings of 10
+  speakers with the right polarity the old rule inverted 34 and the new one 1 (at 16000 Hz).  Functions that set the polarity
+  through ``prep_audio()`` are affected.
+* **gci() finds instants more accurately.**  Its ``fix_polarity`` argument now applies to all of the analysis: it
+  used to invert the LPC residual only, not the mean based signal.  The LPC residual is now computed in 25 ms
+  frames (they were 40 ms).  Against EGG recordings of 10 speakers, the share of cycles with an instant within
+  0.25 ms of the EGG rose from 71% to 76%.  ``TVLP_formants()`` uses ``gci()``, so its results change too.
+* **TVLP_formants() analyzes audio up to 4000 Hz by default** (``tf=4000``, it was 6000), with ``order=8`` (it was
+  chosen by ``choose_order()``), ``preemph=0.97`` (0.95) and no limit on formant bandwidth (800 Hz), as Gowda et
+  al. (2020) did.  The error of F1-F3 is smaller, with about the
+  same share of frames detected, and it is about twice as fast, but F4 is often missing; pass
+  ``tf=6000, order=None, preemph=0.95, max_bandwidth=800`` for the old settings.
+* **gci() no longer reports each glottal closure instant one sample early.**  The times in ``sec`` are one sample
+  (of ``target_fs``) later, so results of functions that use ``gci()`` can change slightly.
+* **TVLP_formants() uses the QCP weighting of Gowda et al. (2020).**  The duration quotient is 0.8 (it was 0.7)
+  and the ramp is 0.375 ms (4 samples at the default ``tf``, as before), so results change with ``qcp=True``.
+
 * **TVLP_formants() no longer returns rows past the end of the audio.**  Those rows described the padding of the
   last analysis frame.
 * **VAD() measures audio resampled to 8 kHz**, resampling and scaling it once for all of its measurements.  The
@@ -104,6 +123,11 @@ Added
 
 * ``add_voicing_info()`` adds the columns of ``VAD()`` to a time series dataframe, such as formant or f0
   measurements.  Values measured in voiceless frames can be replaced with NaN (``voiced_only``).
+* ``get_medianF0()`` returns the median f0 of the voiced frames, measured with ``get_f0()`` or taken from a
+  dataframe with an ``f0`` column.
+* ``choose_speaker()`` picks the ``speaker`` preset of ``IFC_formants()`` (0 or 1) from the talker's deltaF,
+  measured with ``RLPC_formants()``, and returns both.  ``IFC_formants(x, fs, speaker=-1)`` calls it on the first 15 seconds of
+  the audio.  The default ``speaker=0`` is unchanged.
 * **A ``scale`` parameter for functions that call ``prep_audio()``.**  The default, ``scale=True``, is the
   same as before (the audio is peak-normalized to -1 dBFS before analysis, so results do not depend on the
   level of the input).  Pass ``scale=None`` to analyze the audio at the level it already has.  This is for
