@@ -370,36 +370,37 @@ def get_f0_ac(y, fs, f0_range = [60,400], length=0.05, step=0.005, scale=True):
 def f0_from_harmonics(f_p,i,h,nh):  
     ''' Assign harmonic numbers to the peaks in f_p -- this function is used in get_f0_acd
     
-        f_p: an array of peak frequencies
+        f_p: a list of peak frequencies
         i: the starting peak to look at (0,n)
         h: the starting harmonic number to assign to this peak (1,n-1)
+
+    This is called many times in every frame, on a handful of peaks, so it works with Python numbers:
+    numpy functions on such short arrays are several times slower.
     '''
     Np = len(f_p)  # number of peaks
-    m = np.zeros(Np)
-    f0 = []
-    m[i] = h
-    f0 = np.append(f0, f_p[i]/h)  # f0 if peak i is harmonic h
-    thresh = 0.055 * f0[0]  # 5.5% of the f0 value
+    first = f_p[i]/h   # f0 if peak i is harmonic h
+    thresh = 0.055 * first  # 5.5% of the f0 value
+    total = first    # the estimates are averaged with weights 1, 2, 3, ...
+    n = 1            # the number of peaks that have been given a harmonic number
     ex = 0  # number of harmonics over h=11
 
     for j in range(i+1,Np):  # step through the spectral peaks
         lowest_deviation = 1000
-        best_f0 = np.nan
+        peak = f_p[j]
         for k in range(h+1,nh+1):  # step through harmonics
-            test_f0 = f_p[j]/k
-            deviation = abs(test_f0 - f0[0])
+            test_f0 = peak/k
+            deviation = abs(test_f0 - first)
             if deviation < lowest_deviation: # pick the best harmonic number for this peak
                 lowest_deviation = deviation
                 best_f0 = test_f0
-                best_k = k
         if lowest_deviation < thresh:  # close enough to be a harmonic
-            m[j] = best_k
-            f0 = np.append(f0,best_f0)
+            n += 1
+            total += best_f0 * n
             if (h>11): ex = ex + 1
             h=h+1
-    C = ((h-1) + (Np - ex))/ np.count_nonzero(m)
+    C = ((h-1) + (Np - ex))/ n
 
-    mean_f0 = np.average(f0,weights=np.arange(len(f0))+1)
+    mean_f0 = total / (n*(n+1)/2)
     return C,mean_f0 
     
 @positive_step
@@ -525,26 +526,34 @@ Example
         i_test = -1
     ## temp
     
+    lowest, highest = Sxx.min(axis=0), Sxx.max(axis=0)
+    heights = lowest + min_height * np.abs(highest - lowest)  # required height of a peak in each frame
+
     for idx in range(nb):
         spec = Sxx[:,idx]
-        height = np.min(spec) + min_height * np.abs(np.max(spec)-np.min(spec))  # required height of a peak
+        height = heights[idx]
         peaks,props = find_peaks(spec, height = height, prominence=prom, distance = min_dist, wlen=dist)
 
         if len(peaks)>1:  # we did find some harmonics?
+            f_p = f[peaks].tolist()
+            best_C, best_f0 = 9.0, None
             for p in range(min(3,len(peaks))):  # for each of the first (up to) three spectral peaks
                 for h in range(1,5): # treat it as one of the first four harmonics
                     if (h==p*2): break
-                    C,_f0 = f0_from_harmonics(f[peaks],p,h,nh)
+                    C,_f0 = f0_from_harmonics(f_p,p,h,nh)
                     
                     if idx==i_test: 
                         print(f'_f0: {_f0:0.1f}, peak: {p}, harmonic: {h}, C: {C:0.2f}')
                         
-                    if (f0_range[0] < _f0) & (_f0 < f0_range[1]) & (C < c[idx]):
-                        c[idx] = C      
-                        i_f0 = np.argmin(np.fabs(_f0 - f)) # f index that is closest to f0
-                        i_2f0 = np.argmin(np.fabs((2 * _f0) - f)) # closest to 2f0 for (h1h2)
-                        h1h2[idx] = spec[i_f0] - spec[i_2f0]
-                        f0[idx] = _f0
+                    if C < best_C and f0_range[0] < _f0 < f0_range[1]:
+                        best_C, best_f0 = C, _f0
+
+            if best_f0 is not None:
+                c[idx] = best_C
+                f0[idx] = best_f0
+                i_f0 = np.argmin(np.fabs(best_f0 - f)) # f index that is closest to f0
+                i_2f0 = np.argmin(np.fabs((2 * best_f0) - f)) # closest to 2f0 for (h1h2)
+                h1h2[idx] = spec[i_f0] - spec[i_2f0]
 
         if idx==i_test:  # show diagnostic info, only at a target frame
             if len(peaks)<nh: # the highest harmonic number to consider

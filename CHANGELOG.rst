@@ -70,6 +70,7 @@ Fixes
 ~~~~~
 
 * **HNR() is about 4 to 5 times faster**, with identical results.
+* **get_f0_acd() is about 2.5 times faster**, with identical results.
 * **get_f0_srh() looked for harmonics at half of the intended frequencies**, so it could report twice the f0,
   especially in low pitched voices.  On a male talker with EGG, the share of voiced frames with an f0 more than 20%
   off went from 95% to 5%.  All ``f0`` and ``srh`` values of the function change.
