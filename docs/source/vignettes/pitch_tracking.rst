@@ -10,7 +10,7 @@ The trackers
 
 All of them take an array of audio samples and its sampling rate, and return a dataframe with a ``sec`` column
 and an ``f0`` column, measured every 5 ms by default.  Each gives an f0 value in nearly every frame, voiced or
-not, so decide which frames are voiced separately, for example with ``phon.VAD()``.
+not, so decide which frames are voiced separately, for example with ``phon.add_voicing_info()``.
 
 .. list-table::
    :class: wrap-table
@@ -98,7 +98,7 @@ FDA
 .. list-table:: RMSE (Hz) / r / gross errors (%) / time (ms per second of audio)
    :class: wrap-table
    :header-rows: 1
-   :widths: 19 27 27 27
+   :widths: 19 30 30 30
 
    * - Function
      - [60, 400]
@@ -129,13 +129,13 @@ FDA
      - 32.2 / 0.91 / 6.8 / 14
      - 14.6 / 0.98 / 3.0 / 8.3
 
-Chinese (ASCCD)
+ASCCD
 ~~~~~~~~~~~~~~~
 
 .. list-table:: RMSE (Hz) / r / gross errors (%) / time (ms per second of audio)
    :class: wrap-table
    :header-rows: 1
-   :widths: 19 27 27 27
+   :widths: 19 30 30 30
 
    * - Function
      - [60, 400]
@@ -171,48 +171,51 @@ Chinese (ASCCD)
 FDA with babble noise
 ~~~~~~~~~~~~~~~~~~~~~
 
-Here babble noise was mixed into each FDA file at a signal-to-noise ratio of +5 dB, with
-``phon.add_noise(x, fs, 'babble', snr=5)``.  The automatic and ideal ranges were found on the noisy audio.
+Here babble noise was mixed into each FDA file at a signal-to-noise ratio of +10 dB, with
+``phon.add_noise(x, fs, 'babble', snr=10)``.  The automatic and ideal ranges were found on the noisy audio.
+``add_noise()`` sets the signal-to-noise ratio relative to the peak RMS of the speech, not its average level, so
+in the voiced frames of these files the ratio was about 6 dB.
 
 .. list-table:: RMSE (Hz) / r / gross errors (%) / time (ms per second of audio)
    :class: wrap-table
    :header-rows: 1
-   :widths: 19 27 27 27
+   :widths: 19 30 30 30
 
    * - Function
      - [60, 400]
      - auto
      - ideal
    * - ``get_f0_srh()``
-     - 84.6 / 0.22 / 49.3 / 44
-     - 92.6 / 0.07 / 59.2 / 43
-     - 31.8 / 0.90 / 21.0 / 42
+     - 79.2 / 0.34 / 39.7 / 44
+     - 88.8 / 0.20 / 50.4 / 43
+     - 26.7 / 0.93 / 13.8 / 42
    * - ``CPP()``
-     - 100.7 / 0.25 / 54.3 / 8.8
-     - 88.6 / 0.20 / 61.9 / 8.8
-     - 35.4 / 0.88 / 25.3 / 8.7
+     - 94.4 / 0.32 / 46.5 / 8.5
+     - 83.4 / 0.32 / 52.5 / 8.5
+     - 34.1 / 0.89 / 21.4 / 8.4
    * - ``get_f0_shs()``
-     - 87.6 / 0.39 / 47.8 / 3.7
-     - 105.3 / 0.06 / 63.5 / 5.9
-     - 68.7 / 0.57 / 38.9 / 4.6
+     - 73.1 / 0.57 / 31.4 / 3.4
+     - 100.7 / 0.15 / 54.1 / 5.5
+     - 32.3 / 0.90 / 13.1 / 4.3
    * - ``HNR()``
-     - 81.3 / 0.40 / 45.7 / 10
-     - 94.6 / 0.13 / 63.8 / 10
-     - 32.5 / 0.90 / 22.4 / 8.6
+     - 72.0 / 0.52 / 35.5 / 9.5
+     - 90.5 / 0.23 / 54.7 / 10
+     - 26.6 / 0.93 / 15.3 / 8.7
    * - ``get_f0()``
-     - 99.3 / 0.26 / 58.0 / 13
-     - 107.7 / 0.07 / 66.8 / 13
-     - 31.6 / 0.90 / 20.0 / 7.9
+     - 87.7 / 0.43 / 44.4 / 13
+     - 100.9 / 0.19 / 56.8 / 13
+     - 24.8 / 0.94 / 11.6 / 7.9
    * - ``get_f0_acd()``
-     - 88.5 / 0.16 / 60.2 / 13
-     - 94.7 / 0.02 / 69.7 / 13
-     - 61.0 / 0.64 / 39.7 / 12
+     - 82.2 / 0.30 / 49.3 / 13
+     - 91.3 / 0.12 / 60.5 / 13
+     - 30.0 / 0.91 / 17.1 / 11
 
-In this much noise every function makes many gross errors.  ``get_f0_range()`` did harm here: it took the
-noise for voicing and set the woman's upper limit at about 207 Hz, below her median f0 of 250 Hz, so the
-**auto** column is worse than [60, 400].  With the ranges chosen from the clean audio instead, gross errors
-were 44 to 58%, the same as or a little lower than with [60, 400].  Only the ideal ranges, which are much
-narrower (180 to 290 Hz for the woman with most functions), brought them down to 20 to 40%.
+In this much noise every function still makes many gross errors.  ``get_f0_range()`` did harm here: it took
+the noise for voicing and set the woman's upper limit at 231 Hz, below her median f0 of 250 Hz, so the
+**auto** column has more gross errors than [60, 400].  With the ranges chosen from the clean audio instead,
+gross errors were 31 to 47%, the same as or a little lower than with [60, 400].  Only the ideal ranges, which
+are much narrower (for the woman, lower limits of 150 to 180 Hz and upper limits of 277 to 323 Hz), brought
+them down to 12 to 21%.
 
 What to use
 ~~~~~~~~~~~
@@ -224,8 +227,8 @@ What to use
   you can, or at least choose it from a quiet recording of the same talker.
 * ``get_f0_acd()`` gives no f0 in 2 to 3% of the voiced frames of clean speech; its errors are measured on the
   others.
-* ``get_f0_shs()`` uses the longer window for low pitched voices, which is needed to measure subharmonics.  Its
-  ``shr`` column has not been validated as a detector of creaky voice, and can be high in a regular voice.
+* ``get_f0_shs()`` uses a longer window for low pitched voices, which is needed to measure subharmonics.  Its
+  ``shr`` column has not been validated as a detector of creaky voice.
 
 Limits of this study
 --------------------
