@@ -83,7 +83,9 @@ def test_medianF0_uses_voiced_frames(audio):
     at_80 = phon.VAD(x, fs)
     at_80 = phon.align_timeseries(f0df, at_80, other_columns=['voiced'])['voiced'].astype(bool)
     expected = np.nanmedian(f0df.f0[at_80])
-    assert phon.get_medianF0(x, fs) == expected
+    shs = phon.get_f0_shs(x, fs, f0_range=[63, 400])  # the tracker and range used when df is not given
+    shs_80 = phon.align_timeseries(shs, phon.VAD(x, fs), other_columns=['voiced'])['voiced'].astype(bool)
+    assert phon.get_medianF0(x, fs) == np.nanmedian(shs.f0[shs_80])
     assert phon.get_medianF0(x, fs, df=f0df.rename(columns={'f0': 'F0'})) == expected
     assert phon.get_medianF0(df=f0df) == np.nanmedian(f0df.f0)
     assert phon.get_medianF0(df=f0df.assign(voiced=voiced)) == np.nanmedian(f0df.f0[voiced])

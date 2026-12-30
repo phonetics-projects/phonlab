@@ -29,6 +29,15 @@ documentation stays on Read the Docs, e.g. https://phonlab.readthedocs.io/en/v0.
 The docs for the newest release are at https://phonlab.readthedocs.io/en/stable/ .
 
 
+0.3.1 (unreleased)
+------------------
+
+Fixed
+~~~~~
+
+* ``get_medianF0()`` raised ``NameError`` in 0.3.0 when it had to measure f0 itself, as did ``gci()`` and
+  ``TVLP_formants()`` when no median f0 was given.
+
 0.3.0 (2026-12-30)
 ------------------
 
