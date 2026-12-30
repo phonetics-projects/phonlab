@@ -1,5 +1,5 @@
 __name__ = "phonlab"
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 import lazy_loader as lazy
 

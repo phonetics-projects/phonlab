@@ -29,7 +29,7 @@ documentation stays on Read the Docs, e.g. https://phonlab.readthedocs.io/en/v0.
 The docs for the newest release are at https://phonlab.readthedocs.io/en/stable/ .
 
 
-0.3.1 (unreleased)
+0.3.1 (2026-12-30)
 ------------------
 
 Fixed
