@@ -31,7 +31,7 @@ RTOL, ATOL = 1e-3, 1e-6
 # Cases that need a looser (rtol, atol) than the default, for values that are near zero or are sensitive to
 # rounding.  The differences that CI saw are in parentheses.  A "name.key" entry applies to one output of a case.
 TOLERANCES = {
-    # SciPy 1.18 rounds the float32 FFTs differently from 1.15, the newest that runs on Python 3.10
+    # SciPy 1.18 rounds the float32 FFTs differently from earlier versions, and does not run on Python 3.11
     "compute_cepstrogram.r.2": (RTOL, 0.25),  # dB values of the cepstrum (0.12 dB)
     "CPP.r.cpp": (RTOL, 0.05),                # peak prominence (0.018)
     "sine_synth": (RTOL, 5e-5),       # waveform samples near zero (1.3e-5)

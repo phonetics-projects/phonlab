@@ -9,20 +9,20 @@ authors = [{name = "Keith Johnson", email = "kjohnson@berkeley.edu"},
 ]
 description = "Python tools for phonetics"
 readme = "README.rst"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dynamic = ["version"]
 
 dependencies = [
-    'numpy>=2.2',
+    'numpy>=2.4',
     'lazy_loader',
     'matplotlib>=3.10',
-    'scipy>=1.15',
+    'scipy>=1.16',
     'srt>=3.5',
     'colorednoise>=2.2',
-    'pandas>=2.2',
-    'librosa>=0.10',
+    'pandas>=3.0',
+    'librosa>=0.11',
     'praat-parselmouth>=0.4.5',
-    'numba'
+    'numba>=0.67'
 ]
 classifiers = [
     'Development Status :: 4 - Beta',

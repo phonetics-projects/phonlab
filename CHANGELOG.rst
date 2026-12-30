@@ -32,6 +32,14 @@ The docs for the newest release are at https://phonlab.readthedocs.io/en/stable/
 0.3.1 (2026-12-30)
 ------------------
 
+Breaking changes
+~~~~~~~~~~~~~~~~
+
+* **Python 3.11 or later is required** (it was 3.10).
+* **The minimum versions of some packages are higher:** numpy 2.4, scipy 1.16, librosa 0.11, pandas 3.0 and
+  numba 0.67.  Installing this release upgrades older copies of them.  pandas 3.0 changes some pandas
+  behavior that your own code may depend on.
+
 Fixed
 ~~~~~
 
