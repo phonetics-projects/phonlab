@@ -34,7 +34,7 @@ Add noise to audio
 This function is partially adapted from matlab code written by Kamil Wojcicki, UTD, July 2011. It does the following:
 
     * pads the audio signal with 1/2 second of silence at the beginning and end
-    * takes an audio file and mixes it with a noise (or a passed audio file) at a specified signal to noise ratio.
+    * takes an audio file and mixes it with a noise (or a passed audio file) at a specified signal to noise ratio. The SNR is the ratio of the peak rms amplitude of the signal and the peak rms amplitude of the noise. 
     * scales the peak intensity of the resulting mixed audio to prevent clipping
     * writes the resulting mixed audio as .wav files to an output directory
 
