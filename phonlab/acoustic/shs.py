@@ -20,48 +20,65 @@ def _maxarg(x,axis = -1):
 
 @positive_step
 @auto_f0_range
-def get_f0_shs(x,fs, f0_range=[50,400], length=0.06, step=0.005, shr_threshold = 0.3, target_time=None, scale=True):
-    ''' A pitch determination function implementing the subharmonic summation (SHS) algorithm proposed by Dik Hermes (1988), with a method of finding the relative amplitude of a subharmonic pitch (if there is evidence of a subharmonic) as suggested by Xuejing Sun (2002). The method is good at tracking pitch changes when the voice goes into creak, and is relatively insensitive to the setting of the f0_range parameter.  If you find that there is pitch halving, try increasing the shr_threshold, and if you find pitch doubling try decreasing shr_threshold and/or the top end of the f0_range.
+def get_f0_shs(x,fs, f0_range=None, length=None, step=0.005, shr_threshold = 0.2, target_time=None, scale=True):
+    ''' Pitch determination with Xuejing Sun's (2002) Subharmonic-to-Harmonic Ratio (SHR) method, a relative of
+the subharmonic summation method of Hermes (1988).  In addition to f0, the function returns the SHR, which
+measures how strong a subharmonic (at half of the vocal fold pulse rate) is, as happens when alternate
+glottal pulses differ, for example in diplophonic or creaky voice.
 
-    
+The spectrum is put on a log2 frequency axis, where the multiples of a frequency are fixed distances apart.  For
+each candidate frequency **c** (from half of the bottom of **f0_range** to half of its top) the amplitudes at the
+even multiples of **c** (2c, 4c, ...) are added up, and the sum of the amplitudes at the odd multiples (c, 3c,
+...) is subtracted.  The best candidate is found, and then a second one an octave above it.  If the second
+candidate is strong enough (SHR at or below **shr_threshold**) it is chosen.  f0 is twice the chosen candidate.
+
 Parameters
 ==========
     x : ndarray
         A one-dimensional array of audio samples
     fs : int
         Sampling rate of **x**
-    f0_range : an array of two numbers, default=[50,400]
-        The expected range for f0.  There is rarely any need to adjust the lower value.  If None, it is chosen to suit the talker with `phon.get_f0_range()`.
-    length : float, default = 0.06
-        Length of analysis windows.  The default is 60 milliseconds.
+    f0_range : an array of two numbers, default=None
+        The expected range for f0.  With None it is chosen to suit the talker with `phon.get_f0_range()`, which
+        needs 2 seconds of voiced speech and otherwise returns [60,400], with a warning.  When you process a long
+        recording in chunks, or many files of one talker, call `get_f0_range()` once and pass the result.
+    length : float, default = None
+        Length of analysis windows in seconds.  With None it depends on the top of **f0_range**: 60 milliseconds
+        for low pitched voices (top below 250 Hz), where the longer window is needed to measure subharmonics, and
+        40 milliseconds otherwise, which tracks higher voices more accurately.
     step : float, default = 0.005
         Step size, of hops between analysis windows. The default is 5 milliseconds.
-    shr_threshold : float, default = 0.3
-        A value which determines how sensitive the algorithm is in deciding that a subharmonic 
-        component is present in the voicing spectrum. 
+    shr_threshold : float, default = 0.2
+        When SHR is above this value the subharmonic is taken to set the pitch, and f0 is half of the pulse
+        rate.  If you find pitch halving, raise the threshold; if you find pitch doubling, lower it.
     target_time : float, default = None
-        If a time value (in seconds) is given, a diagnostic figure comparable to Sun's Figure 1 
+        If a time value (in seconds) is given, a diagnostic figure comparable to Sun's Figure 1
         will be produced for the frame at time target_time.
     scale : bool, float or None, default = True
         Passed to `prep_audio()`.  With `True` the audio is peak-normalized to -1 dBFS before analysis, so the result does not depend on the level of the input.  (This matters for the `rms` column, which is an absolute level.)  **When a long recording is processed in chunks, scale the whole recording once with `prep_audio()` and pass `scale=None` for every chunk.**  This is required because the `rms` column is an absolute level; with `scale=True` each chunk would be scaled to its own peak, so the values would differ from chunk to chunk.
 
 Returns
 =======
-    df: pandas DataFrame  
+    df: pandas DataFrame
         measurements at (by default) 5 msec intervals.
 
 Note
 ====
 The columns in the returned dataframe are for each frame of audio:
     * sec - time at the midpoint of each frame in seconds
-    * f0 - estimate of the fundamental frequency in Hz
-    * rms - rms amplitude in the frequency band from 0 to fs/2
-    * shr - The Subharmonic-to-harmonic Ratio.  If the ratio is low the subharmonic energy is close to that of the harmonic.
-    
+    * f0 - estimate of the fundamental frequency in Hz.  NaN where the frame has no spectral peak to choose.
+    * rms - rms amplitude, in dB, of the spectrum from 0 to fs/2
+    * shr - The Subharmonic-to-Harmonic Ratio.  0 means no measurable subharmonic, and values toward 1 mean a
+      subharmonic nearly as strong as the harmonics.
+
+f0 is given for every frame, voiced or not.  `shr` has not been validated as a detector of creaky voice, and it
+can be high in a perfectly regular voice (when the first candidate chosen is the pulse rate's half rather than its
+quarter, which score about the same).
+
 References
 ==========
     D. Hermes (1988) Measurement of pitch by subharmonic summation. `J. Acoust. Soc. Am.`, 83(1),257-264.
-    
+
     X. Sun (2002) Pitch determination and voice quality analysis using subharmonic-to-harmonic ratio. `Proceedings of ICASSP2002` I-333 - I-336.
 
 Example
@@ -72,14 +89,14 @@ Example
     example_file = AUDIO / 'sf3_cln.wav'
     x,fs = phon.loadsig(example_file,chansel=[0])
 
-    df = phon.get_f0_shs(x,fs, shr_threshold=0.2, target_time=2.1)
+    df = phon.get_f0_shs(x,fs, f0_range=[60,400], target_time=2.1)   # too short to choose a range
 
-This example shows diagnostic plots from the get_f0_shs() function. The top left panel shows the spectrum at a particular time in the audio file on a log2 scale.  The top right and bottom left panels show harmonic and subharmonic summation spectra which are used to produce the difference spectrum in the bottom right.  The maximum of the difference spectra is taken as the pitch in this frame.
- 
+This example shows diagnostic plots from the get_f0_shs() function. The top left panel shows the spectrum at a particular time in the audio file on a log2 scale.  The top right and bottom left panels show the sums over the even and odd multiples of each candidate, and the bottom right panel their difference, with the best candidate (green) and the one an octave above it (red).
+
 .. figure:: images/shs.png
     :scale: 60 %
-    :alt: Diagnostic plots of the log spectrum to 1200Hz, and the harmonic and subharmonic spectra, and in the bottom left panel shows the difference between them.
-    :align: center  
+    :alt: Diagnostic plots of the log spectrum, the sums over even and odd multiples, and their difference.
+    :align: center
 
     Diagnostic plots from get_f0_shs().
 
@@ -87,120 +104,107 @@ This example shows diagnostic plots from the get_f0_shs() function. The top left
 .. figure:: images/shs_pitch.png
     :scale: 35 %
     :alt: Pitch trace produced by the get_f0_shs() function.
-    :align: center  
+    :align: center
 
     Pitch trace produced by get_f0_shs() function.
 
     '''
-    y,fs = prep_audio(x,fs,target_fs=16000,
-                      scale=scale, verbose = False)
+    if length is None:   # the longer window for low pitched voices
+        length = 0.06 if f0_range[1] < 250 else 0.04
 
-    top_freq = f0_range[1]*2.5
-    
+    ceiling = 1250       # top of the spectrum used, in Hz
+    block = 1000         # frames analyzed at a time, to limit memory use
+
+    y,fs = prep_audio(x,fs,target_fs=16000, scale=scale, verbose = False)
+    y = y - np.mean(y)
+
     frame_length = round(length*fs)
-    half_frame = frame_length//2
     hop = step_samples(step, fs)
+    nfft = int(2**np.ceil(np.log2(1.5*frame_length)))
+    frames = util.frame(y, frame_length=frame_length, hop_length=hop, axis=0)
+    window = np.hamming(frame_length)
 
-    if target_time != None:  # ---- for the diagnostic print -------
-        fn = int(((target_time * fs)-half_frame)/hop) # frame number
-    else:
-        fn = None
-    
-    NFFT = int(2**(np.ceil(np.log(frame_length*(2))/np.log(2))))
-    
-    freq = rfftfreq(NFFT, d=1./fs)
-    limit = np.argmin(np.abs(freq-top_freq))+1  
-    freq = freq[1:limit]   # frequency values in the linear spectrum
-    logf = np.log2(freq)   # frequency values in the log2 spectrum
-    minbin = logf[-1] - logf[-2]  # minimum step size on the log freq scale
+    # a grid of equal steps on a log2 frequency axis, and weights to interpolate the spectrum onto it
+    freq = rfftfreq(nfft, d=1./fs)
+    last = np.searchsorted(freq, ceiling) + 1
+    logf = np.log2(freq[1:last])
+    spacing = logf[-1] - logf[-2]
+    grid = np.arange(logf[0], logf[-1], spacing)
+    below = np.clip(np.searchsorted(logf, grid) - 1, 0, len(logf)-2)
+    frac = (grid - logf[below]) / (logf[below+1] - logf[below])
 
+    # candidates are half of the pitch values in f0_range
+    low = np.searchsorted(grid, np.log2(f0_range[0]/2))
+    high = min(np.searchsorted(grid, np.log2(f0_range[1]/2)), len(grid)-1)
+    candidates = np.arange(low, high+1)
 
-    ilogf = np.arange(logf[0],logf[-1],minbin)  # equal spacing on the log scale
-    ifreq = 2**ilogf
+    # even[j,c] is 1 if grid point j is an even multiple of candidate c, and odd[j,c] likewise
+    even = np.zeros((len(grid), len(candidates)))
+    odd = np.zeros((len(grid), len(candidates)))
+    for m in range(1, int(2**(grid[-1]-grid[0])) + 2):
+        j = candidates + int(round(np.log2(m)/spacing))
+        inside = j < len(grid)
+        (even if m % 2 == 0 else odd)[j[inside], np.flatnonzero(inside)] += 1
+    difference = even - odd
 
-    maxlogf = np.log2(f0_range[1])
-    minlogf = np.log2(f0_range[0])
-    upperbound = np.argmin(np.abs(ilogf-maxlogf))
-    lowerbound = np.argmin(np.abs(ilogf-minlogf))
+    octave_from, octave_to = (int(round(np.log2(2 + d)/spacing)) for d in (-0.0625, 0.0625))
 
-    N = int(top_freq/f0_range[0])  # number of harmonics to consider
-    N = N - N%2                    # make sure it is an even number
+    def log_spectrum(frame_block):
+        S = np.abs(rfft(window*frame_block, nfft))
+        L = S[:, 1:last][:, below]*(1-frac) + S[:, 1:last][:, below+1]*frac
+        return S, L - L.min(axis=1, keepdims=True)
 
-    frames = util.frame(y,frame_length=frame_length, hop_length=hop,axis=0)
-    nb = frames.shape[0]
-    f = frames.shape[1]  # number of frequency steps
-    
-    w = np.blackman(frame_length)
-    S = np.abs(rfft(w*frames,NFFT))  # spectrogram below topfreq
-    Sxx = S[:,1:limit]
-    rms_mag = np.sqrt(np.sum(np.square(np.abs(Sxx)),axis=-1))
-    rms = 20 * np.log10(np.maximum(rms_mag, np.finfo(rms_mag.dtype).tiny))
-    interp_function = interp1d(logf, Sxx) 
-    logS = interp_function(ilogf)
-    W = 0.5 + (1/np.pi)*np.arctan(5*(ilogf-np.log2(60)))  # W function (Hermes, 1988) to damp freqs below 60
-    logS = W * logS
-    #logS -= np.min(logS,axis=0)
-    s_points = logS.shape[1]
+    F0, SHR, rms = [], [], []
+    for start in range(0, len(frames), block):
+        S, L = log_spectrum(frames[start:start+block])
+        rms.append(np.sqrt(np.sum(np.square(S), axis=-1)))
+        D = L @ difference                    # rows are frames, columns are candidates
+        rows = np.arange(len(D))
 
-    starts = np.round(np.log2(range(1,N+1,1))/minbin).astype(np.int16) 
-    starts2 = np.round(np.log2(np.arange(1.5,N+1,1))/minbin).astype(np.int16) 
-    
-    shift_mat = np.zeros((nb,s_points,N))
-    shift_mat2 = np.zeros((nb,s_points,N))
+        first = np.argmax(D, axis=1)
+        mag1 = D[rows, first]
+        # the best candidate about an octave above the first one (and not above the top of the range)
+        cols = first[:, None] + np.arange(octave_from, octave_to+1)
+        vals = np.where(cols < len(candidates), D[rows[:, None], np.minimum(cols, len(candidates)-1)], -np.inf)
+        k = np.argmax(vals, axis=1)
+        second, mag2 = cols[rows, k], vals[rows, k]
 
-    for i in range(N):
-        shift_mat[:,:s_points-starts[i],i] = logS[:,starts[i]:]
-        shift_mat2[:,:s_points-starts2[i],i] = logS[:,starts2[i]:]
-    Hxx = np.sum(shift_mat,axis=-1)  # subharmonic summation
-    Pxx = np.sum(shift_mat2,axis=-1)  # shifted subharmonic summation
-    Dxx = Hxx - Pxx
-    
-    idx1 = np.argmax(Dxx[:,lowerbound:upperbound],axis= -1) 
-    idx1 += lowerbound
-    mag1 = np.max(Hxx[:,idx1],axis=-1)
-    mag1 = np.where(mag1>0,mag1,0.00001) # avoid 0/0 in SHR calculation
-    
-    # consider the possibility that idx1 is a subharmonic - look for harmonic peak at log2(f)+log2(1)
-    step1 = round(np.log2(2 - 0.0625)/minbin) # search bounds for later, with subharmonics
-    step2 = round(np.log2(2 + 0.0625)/minbin)
-    lo = idx1 + step1 # where to find the possible harmonic peak
-    e = idx1 + step2
-    top = min(s_points,upperbound)
-    e = np.where(e>top,top,e)
+        two = (mag1 > 0) & (mag2 > 0)
+        with np.errstate(invalid='ignore'):
+            shr = np.where(two, (mag1 - mag2)/(mag1 + mag2), 0.0)
+        best = np.where(two & (shr <= shr_threshold), second, first)
+        f0 = 2 * 2**grid[candidates[best]]
+        f0 = np.where(f0 > f0_range[1], f0/2, f0)
+        F0.append(np.where(mag1 > 0, f0, np.nan))
+        SHR.append(np.where(mag1 > 0, shr, np.nan))
 
-    idx2,mag2 = np.array([_maxarg(Hxx[i,lo[i]:e[i]]) for i in range(nb)]).T
-    idx2 = (idx2 + lo).astype(np.int16)
+    F0, SHR, rms = (np.concatenate(v) for v in (F0, SHR, rms))
+    rms = 20 * np.log10(np.maximum(rms, np.finfo(rms.dtype).tiny))
+    ts = (np.arange(len(frames)) * hop + frame_length//2)/fs  # time axis for output
 
-    idx2 = np.where(lo>upperbound,idx1,idx2)
-    mag2 = np.where(lo>upperbound,mag1,mag2)
-    mag2 = np.where(mag2<=0,mag1,mag2)
-
-    SHR = (mag1-mag2)/(mag1+mag2)
-    SHR = np.where(SHR==0,np.nan,SHR)
-    f0idx = np.where(SHR<shr_threshold,idx2,idx1)
-    F0 = ifreq[f0idx]
-    
-    ts = (np.array(range(nb)) * hop + half_frame)/fs  # time axis for output
-
-    if fn!=None:
+    if target_time is not None:  # ---- the diagnostic figure -------
         import matplotlib.pyplot as plt
+        fn = int(np.argmin(np.abs(ts - target_time)))
+        L = log_spectrum(frames[fn:fn+1])[1][0]
+        Even, Odd = L @ even, L @ odd
+        D = Even - Odd
+        hz = 2**grid[candidates]
         fig,((ax1,ax2),(ax3,ax4)) = plt.subplots(nrows=2,ncols=2)
-        ax1.plot(ilogf,logS[fn,:],color="orange")
-        ax2.plot(ilogf[lowerbound:upperbound],Hxx[fn,lowerbound:upperbound],color='black')
-        ax3.plot(ilogf[lowerbound:upperbound],Pxx[fn,lowerbound:upperbound],color='black')
-        ax3.plot(ilogf[lowerbound:upperbound],Hxx[fn,lowerbound:upperbound],color='black',linestyle="dotted")
-        ax4.plot(ilogf[lowerbound:upperbound],Dxx[fn,lowerbound:upperbound],color='blue')
-
-        ax2.axvline(ilogf[idx1[fn]],color="green",linestyle="dotted")
-        ax2.axvline(ilogf[idx2[fn]],color="red",linestyle="dotted")
-        ax3.axvline(ilogf[idx1[fn]],color="green",linestyle="dotted")
-        ax3.axvline(ilogf[idx2[fn]],color="red",linestyle="dotted")
-        ax4.axvline(ilogf[idx1[fn]],color="green",linestyle="dotted")
-        ax4.axvline(ilogf[idx2[fn]],color="red",linestyle="dotted")
-
-        print(f"F0={F0[fn]:0.1f}, shr={SHR[fn]:0.3f}, N={N}")
-        print(f"   idx1={ifreq[idx1[fn]]:0.1f}, idx2={ifreq[idx2[fn]]:0.1f}, shr = {SHR[fn]:0.3f}")
-        print(f"   mag1={mag1[fn]:0.3f}, mag2={mag2[fn]:0.3f}")
+        ax1.plot(grid, L, color="orange")
+        ax2.plot(np.log2(hz), Even, color='black')
+        ax3.plot(np.log2(hz), Odd, color='black')
+        ax3.plot(np.log2(hz), Even, color='black', linestyle="dotted")
+        ax4.plot(np.log2(hz), D, color='blue')
+        first = int(np.argmax(D))
+        octave = D[first+octave_from:first+octave_to+1]
+        peaks = [(first, "green")]
+        if len(octave):
+            peaks.append((first + octave_from + int(np.argmax(octave)), "red"))
+        for i, color in peaks:
+            for ax in (ax2, ax3, ax4):
+                ax.axvline(np.log2(hz[i]), color=color, linestyle="dotted")
+        print(f"F0={F0[fn]:0.1f}, shr={SHR[fn]:0.3f}")
+        print("   candidates: " + ", ".join(f"{hz[i]:0.1f} Hz (magnitude {D[i]:0.3f})" for i, _ in peaks))
 
     return DataFrame({'sec': ts, 'f0': F0, 'rms':rms, 'shr': SHR})
 

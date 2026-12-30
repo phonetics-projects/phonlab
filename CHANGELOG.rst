@@ -55,6 +55,14 @@ Breaking changes
   closing peak and a value chosen for the old scale (the default was 0.5) does not carry over.  Closing instants,
   OQ, f0, ``voiced`` and the ``degg_max`` diagnostic change.  Against reference closing instants of two talkers
   (FDA evaluation database), one setting now suits both: 3% and 11% are missed, with 1% and 2% false.
+* **get_f0_shs() now uses Sun's (2002) SHR method**, so ``f0``, ``shr`` and ``rms`` all change.  By default
+  ``f0_range`` is now chosen with ``get_f0_range()`` (it was [50,400]), and the window is 60 ms when the top of the
+  range is below 250 Hz and 40 ms otherwise (it was always 60 ms).  The default ``shr_threshold`` is 0.2
+  (it was 0.3, on a different scale).  Against EGG reference f0, with ``f0_range=[60,400]``, RMSE fell from 42 to
+  19 Hz on one corpus and from 52 to 22 Hz on another; the threshold was chosen on these two corpora.  ``shr`` is
+  now 0 (it was NaN) when no subharmonic is measured, and f0 is NaN in the few frames with no spectral peak.
+  ``rms`` is measured over the whole spectrum.  The function is also about 4 times faster and no longer uses
+  memory in proportion to the square of the recording's length.
 * **get_f0_acd() needs only two spectral peaks to give an f0 value** (it was three), so fewer frames are NaN,
   mostly in high pitched voices.  On a female talker with EGG, frames with a value went from 77% to 95% of voiced
   frames, with no loss of accuracy.
@@ -62,6 +70,7 @@ Breaking changes
 New
 ~~~
 
+* **A Pitch Tracking vignette** compares the f0 functions with laryngograph measurements on two databases.
 * **get_f0_range()** chooses ``f0_range`` from a talker's speech: [60, 1.5*q75], where q75 is the 75th
   percentile of f0 in voiced frames.  ``get_f0()``, ``get_f0_srh()``, ``get_f0_acd()``, ``get_f0_shs()``, ``CPP()`` and
   ``HNR()`` call it when ``f0_range=None``, and record the range used in ``df.attrs['f0_range']``.

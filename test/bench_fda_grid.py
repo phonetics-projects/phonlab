@@ -1,14 +1,19 @@
 """f0 trackers on the FDA evaluation database: default, automatic and grid-searched `f0_range`.
 
-    python test/bench_fda_grid.py /path/to/fda_eval [--out DIR]
+    python test/bench_fda_grid.py /path/to/fda_eval [--noise babble] [--snr 5] [--out DIR]
 
 "default" passes [60,400] to every tracker, "auto" passes `get_f0_range()` of all of the talker's files
 joined together, and "grid" is the range [a*low, b*high] around the automatic one with the lowest RMSE for
 that talker.  The grid search is tuned on the data it is scored on, so it shows the best that adjusting
 `f0_range` could do, not what to expect.  Processing time is in milliseconds per second of audio, measured in
 one process after the search, with the range already chosen.
+
+With `--noise`, noise is mixed into the audio with `phon.add_noise()` at the signal-to-noise ratio `--snr`, and
+everything, including the automatic and grid-searched ranges, is measured on the noisy audio.  Each file gets
+the same stretch of noise in every run.
 """
 import argparse
+import random
 import time
 import warnings
 from concurrent.futures import ProcessPoolExecutor
@@ -28,12 +33,19 @@ REPEATS = 3                    # times each tracker is timed; the fastest is kep
 audio = {}                     # per process: talker -> [(x, fs, times, reference f0)]
 
 
-def load(corpus):
+def load(arg):
+    """`arg` is the corpus directory, or (directory, noise type, SNR in dB)."""
+    corpus, noise, snr = arg if isinstance(arg, tuple) else (arg, None, None)
     warnings.filterwarnings('ignore')
-    for s in b.TALKERS:
+    for i, s in enumerate(b.TALKERS):
         audio[s] = []
-        for fx in sorted((corpus/s).glob('*.fx')):
+        for k, fx in enumerate(sorted((corpus/s).glob('*.fx'))):
             x, fs = b.phon.loadsig(str(fx.with_suffix('.wav')), chansel=[0])
+            if noise:
+                random.seed(1000*i + k)                        # which stretch of the noise is used
+                y, fs = b.phon.add_noise(x, fs, noise, snr=snr)
+                pad = int(fs/2)                                # add_noise() adds half a second at each end
+                x = y[pad:pad + len(x)]
             times = np.arange(EDGE, len(x)/fs - EDGE, b.GRID)
             ref = b.reference_f0(b.read_fx(fx), times)
             audio[s].append((x, fs, times[np.isfinite(ref)], ref[np.isfinite(ref)]))
@@ -117,6 +129,11 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('corpus', type=Path, help='the fda_eval directory (containing rl/ and sb/)')
     parser.add_argument('--out', type=Path, default=Path('fda_eval_results'), help='where to write the CSV files')
+    parser.add_argument('--noise', choices=['babble', 'party', 'restaurant'], help='mix this noise into the audio')
+    parser.add_argument('--snr', type=float, default=5, help='signal-to-noise ratio in dB for --noise (default 5)')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    evaluate(load, args.corpus, args.out, 'grid')
+    if args.noise:
+        evaluate(load, (args.corpus, args.noise, args.snr), args.out, f'grid_{args.noise}{args.snr:g}')
+    else:
+        evaluate(load, args.corpus, args.out, 'grid')

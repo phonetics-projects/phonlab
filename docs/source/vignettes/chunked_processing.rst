@@ -329,7 +329,8 @@ whole and in 5 second chunks with 0.5 second margins, using the options above.
        | ``TVLP_formants(qcp=False, f0median=...)``
      - the same (within rounding)
    * - ``get_f0_shs()``
-     - same ``f0``; ``shr`` differs by up to 0.012 in under 1% of frames
+     - | with the same ``f0_range``, ``f0`` differs only in very quiet frames; ``shr``
+       | differs in up to 3% of frames
    * - ``get_f0_srh()``
      - | under 1% of frames differ, some with a different ``f0``:
        | it uses the median F0 of its input

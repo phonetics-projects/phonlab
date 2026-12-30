@@ -47,8 +47,9 @@ def test_none_is_the_same_as_the_chosen_range(func):
 
 
 def test_defaults():
-    assert inspect.signature(phon.CPP).parameters['f0_range'].default is None
-    for func in (phon.get_f0, phon.get_f0_srh, phon.get_f0_acd, phon.get_f0_shs, phon.HNR):
+    for func in (phon.CPP, phon.get_f0_shs):
+        assert inspect.signature(func).parameters['f0_range'].default is None
+    for func in (phon.get_f0, phon.get_f0_srh, phon.get_f0_acd, phon.HNR):
         assert inspect.signature(func).parameters['f0_range'].default is not None
 
 
@@ -57,3 +58,9 @@ def test_cpp_on_short_audio_uses_the_old_default():
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         assert phon.CPP(x, FS).equals(phon.CPP(x, FS, f0_range=[60, 400]))
+
+
+@pytest.mark.parametrize("top, length", [(220, 0.06), (400, 0.04)])
+def test_shs_window_depends_on_the_top_of_the_range(top, length):
+    x = voice(120, 1)
+    assert phon.get_f0_shs(x, FS, f0_range=[60, top]).equals(phon.get_f0_shs(x, FS, f0_range=[60, top], length=length))
