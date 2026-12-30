@@ -29,8 +29,8 @@ documentation stays on Read the Docs, e.g. https://phonlab.readthedocs.io/en/v0.
 The docs for the newest release are at https://phonlab.readthedocs.io/en/stable/ .
 
 
-Unreleased
-----------
+0.3.0 (2026-12-30)
+------------------
 
 Breaking changes
 ~~~~~~~~~~~~~~~~
@@ -66,30 +66,6 @@ Breaking changes
 * **get_f0_acd() needs only two spectral peaks to give an f0 value** (it was three), so fewer frames are NaN,
   mostly in high pitched voices.  On a female talker with EGG, frames with a value went from 77% to 95% of voiced
   frames, with no loss of accuracy.
-
-New
-~~~
-
-* **A Pitch Tracking vignette** compares the f0 functions with laryngograph measurements on two databases.
-* **get_f0_range()** chooses ``f0_range`` from a talker's speech: [60, 1.5*q75], where q75 is the 75th
-  percentile of f0 in voiced frames.  ``get_f0()``, ``get_f0_srh()``, ``get_f0_acd()``, ``get_f0_shs()``, ``CPP()`` and
-  ``HNR()`` call it when ``f0_range=None``, and record the range used in ``df.attrs['f0_range']``.
-
-Fixes
-~~~~~
-
-* **HNR() is about 4 to 5 times faster**, with identical results.
-* **get_f0_acd() is about 2.5 times faster**, with identical results.
-* **get_f0_srh() looked for harmonics at half of the intended frequencies**, so it could report twice the f0,
-  especially in low pitched voices.  On a male talker with EGG, the share of voiced frames with an f0 more than 20%
-  off went from 95% to 5%.  All ``f0`` and ``srh`` values of the function change.
-
-0.3.0 (2026-12-23)
-------------------
-
-Breaking changes
-~~~~~~~~~~~~~~~~
-
 * **gci() estimates f0median when it is not given.**  The default was 170 Hz; it is now measured with ``get_medianF0()``,
   the median ``get_f0()`` value in the voiced frames found by ``VAD()`` (170 Hz if there is less than 0.2 s of voicing), so results change for calls without
   ``f0median``.  Against EGG recordings of 10 speakers, leaving it at 170 Hz missed about 1 cycle in 10; with a
@@ -173,12 +149,18 @@ Deprecated
 * **gci_sedreams() now gives a** ``FutureWarning`` **instead of a** ``DeprecationWarning`` **(which Python hides
   unless the code that calls it is in the main script).**  Use ``gci()``.
 
-Added
-~~~~~
+New
+~~~
 
+* **A Pitch Tracking vignette** compares the f0 functions with laryngograph measurements on two databases.
+* **A Formant Tracking vignette** compares the formant tracking functions with the hand-corrected formant frequencies in the VTR database.
+* **A vignette about processing long files in chunks** provides guidelines for breaking a long file into chunks for real time applications.
+* **get_f0_range()** chooses ``f0_range`` from a talker's speech: [60, 1.5*q75], where q75 is the 75th
+  percentile of f0 in voiced frames.  ``get_f0()``, ``get_f0_srh()``, ``get_f0_acd()``, ``get_f0_shs()``, ``CPP()`` and
+  ``HNR()`` call it when ``f0_range=None``, and record the range used in ``df.attrs['f0_range']``.
 * ``add_voicing_info()`` adds the columns of ``VAD()`` to a time series dataframe, such as formant or f0
   measurements.  Values measured in voiceless frames can be replaced with NaN (``voiced_only``).
-* ``get_medianF0()`` returns the median f0 of the voiced frames, measured with ``get_f0()`` or taken from a
+* ``get_medianF0()`` returns the median f0 of the voiced frames, measured with ``get_f0_shs()`` or taken from a
   dataframe with an ``f0`` column.
 * ``choose_speaker()`` picks the ``speaker`` preset of ``IFC_formants()`` (0 or 1) from the talker's deltaF,
   measured with ``RLPC_formants()``, and returns both.  ``IFC_formants(x, fs, speaker=-1)`` calls it on the first 15 seconds of
@@ -228,12 +210,17 @@ Added
 Fixed
 ~~~~~
 
+* **HNR() is about 4 to 5 times faster**, with identical results.
+* **get_f0_acd() is about 2.5 times faster**, with identical results.
+* **get_f0_srh() looked for harmonics at half of the intended frequencies**, so it could report twice the f0,
+  especially in low pitched voices.  On a male talker with EGG, the share of voiced frames with an f0 more than 20%
+  off went from 95% to 5%.  All ``f0`` and ``srh`` values of the function change.
 * **TVLP_formants() no longer reports a formant at the Nyquist frequency.**  A real root of the LPC polynomial
   is not a resonance, but it could appear as a formant just below ``tf`` Hz (on some computers and not others).
   Such values are now NaN, as in ``LPC_formants()`` and ``RLPC_formants()``.
 
 
-0.1.0 (2026-11-09)
+0.2.0 (2026-11-09)
 ------------------
 
 Breaking changes
