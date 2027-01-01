@@ -39,12 +39,12 @@ consider.
 
 .. code-block:: text
 
-    sec          f0        rms       shr
-    0  0.020  162.363857 -13.038929  0.000000
-    1  0.025  112.736717 -14.373866  0.000000
-    2  0.030  112.736717 -13.699202  0.000000
-    3  0.035  144.985075 -11.769682  0.776568
-    4  0.040  144.985075  -9.921412  0.412860
+         sec          f0        rms       shr
+    0  0.020  162.363857 -13.038828  0.000000
+    1  0.025  112.736717 -14.373816  0.000000
+    2  0.030  112.736717 -13.699307  0.000000
+    3  0.035  144.985075 -11.769861  0.779039
+    4  0.040  144.985075  -9.921537  0.413910
 
 The result is a `pandas <https://pandas.pydata.org>`_ dataframe, a
 table with one row for each frame of audio.  ``sec`` is the time of the
@@ -68,7 +68,7 @@ frames.  It also adds the probability of voicing, ``probv``, and a
 
 .. code-block:: text
 
-    sec          f0     probv  voiced
+          sec          f0     probv  voiced
     35  0.195  249.016321  0.621025    True
     37  0.205  233.837056  0.991167    True
     38  0.210  230.914092  0.996274    True
@@ -134,7 +134,7 @@ remove the measurements in voiceless frames in the same way as for f0.
 
 .. code-block:: text
 
-    sec       F1        F2        F3
+          sec       F1        F2        F3
     18  0.195  780.385  1415.020  2680.516
     19  0.205  735.170  1357.559  2712.441
     20  0.215  753.746  1392.781  2747.372
