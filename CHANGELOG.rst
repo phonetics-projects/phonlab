@@ -55,6 +55,12 @@ Added
   frequency is above 8000 Hz (audio sampled above 16000 Hz in ``typed_sgram()``).  At those rates the analysis
   can raise ``ValueError: array must not contain infs or NaNs``, so downsample the audio first.
 
+Fixed
+~~~~~
+
+* ``interpolate_measures()`` could raise ``ValueError`` for a time exactly halfway between two measurements,
+  because rounding put it just past the default tolerance.
+
 0.3.1 (2026-12-30)
 ------------------
 

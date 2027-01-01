@@ -181,3 +181,12 @@ def test_error_message_with_numpy_interp_ts():
         interpolate_measures(
             meas_df=meas, meas_ts="sec", interp_ts=interp_times
         )
+
+
+def test_halfway_between_frames_is_within_default_tolerance():
+    """A point exactly half a step from its neighbours is not rejected by rounding."""
+    meas = pd.DataFrame({"sec": np.arange(1, 267) / 100})
+    meas["F1"] = meas["sec"]
+    # 0.625 - 0.62 is a hair more than half of the mean step in floating point
+    result = interpolate_measures(meas_df=meas, meas_ts="sec", interp_ts=np.array([0.625, 0.875]))
+    np.testing.assert_allclose(result["F1"], [0.625, 0.875], atol=1e-12)

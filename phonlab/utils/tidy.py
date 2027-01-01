@@ -990,7 +990,9 @@ formants dataframe and adds measurements at the desired observation times in the
         np.abs(meas_vals[idx_right] - interp_vals),
         np.abs(meas_vals[idx_left] - interp_vals),
     )
-    outoftol = nearest_dist > tol
+    # The small margin keeps rounding error from rejecting a point that is exactly
+    # `tol` away, such as one halfway between two measurements.
+    outoftol = nearest_dist > tol + 1e-9
     try:
         assert(not outoftol.any())
     except AssertionError:
