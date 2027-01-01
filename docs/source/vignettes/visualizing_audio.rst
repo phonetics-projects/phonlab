@@ -54,8 +54,8 @@ Listen to the audio in the notebook with:
 Preparing the audio
 -------------------
 
-``prep_audio()`` changes the sampling rate, scales the amplitude, and
-applies preemphasis (a boost of the high frequencies).
+``prep_audio()`` can be used to change the sampling rate, scale the amplitude, and/or
+apply preemphasis (a boost of the high frequencies).
 
 .. code-block:: python
 
