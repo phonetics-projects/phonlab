@@ -80,12 +80,12 @@ def test_medianF0_uses_voiced_frames(audio):
     x, fs = audio
     f0df = phon.get_f0(x, fs)
     voiced = phon.add_voicing_info(x, fs, f0df)['voiced'].astype(bool)
-    at_80 = phon.VAD(x, fs)
-    at_80 = phon.align_timeseries(f0df, at_80, other_columns=['voiced'])['voiced'].astype(bool)
-    expected = np.nanmedian(f0df.f0[at_80])
+    at_90 = phon.VAD(x, fs, threshold=0.9)
+    at_90 = phon.align_timeseries(f0df, at_90, other_columns=['voiced'])['voiced'].astype(bool)
+    expected = np.nanmedian(f0df.f0[at_90])
     shs = phon.get_f0_shs(x, fs, f0_range=[63, 400])  # the tracker and range used when df is not given
-    shs_80 = phon.align_timeseries(shs, phon.VAD(x, fs), other_columns=['voiced'])['voiced'].astype(bool)
-    assert phon.get_medianF0(x, fs) == np.nanmedian(shs.f0[shs_80])
+    shs_90 = phon.align_timeseries(shs, phon.VAD(x, fs, threshold=0.9), other_columns=['voiced'])['voiced'].astype(bool)
+    assert phon.get_medianF0(x, fs) == np.nanmedian(shs.f0[shs_90])
     assert phon.get_medianF0(x, fs, df=f0df.rename(columns={'f0': 'F0'})) == expected
     assert phon.get_medianF0(df=f0df) == np.nanmedian(f0df.f0)
     assert phon.get_medianF0(df=f0df.assign(voiced=voiced)) == np.nanmedian(f0df.f0[voiced])

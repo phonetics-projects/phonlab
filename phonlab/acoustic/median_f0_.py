@@ -2,11 +2,19 @@ import numpy as np
 
 from ..utils.align_series import align_timeseries
 from .shs import get_f0_shs
+from .speech_sample_ import speech_sample
 from .vad import VAD
 
-def get_medianF0(x=None, fs=None, df=None, f0_range=[63, 400], threshold=0.8, scale=True,
+SPEECH_DUR = 10    # seconds of speech, from the middle of the audio, that the median is measured in
+
+def get_medianF0(x=None, fs=None, df=None, f0_range=[63, 400], threshold=0.9, scale=True,
                  min_frames=1, default=np.nan):
-    '''The median fundamental frequency of the voiced frames of a recording.  ``phon.get_f0_shs()`` is used to measure f0 in x, if df=None, or the df has no f0 column.
+    '''The median fundamental frequency of the voiced frames of a recording.  ``phon.get_f0_shs()`` is used to measure f0 in x if df=None.
+
+When f0 is measured here, it is measured in a sample of speech from near the middle of **x**: the parts of
+the middle 40 seconds where the `probv` of ``phon.VAD()`` is above **threshold**, joined end to end.  If
+that is less than 10 seconds of speech, a longer stretch around the middle is used.  Audio of 10 seconds or
+less is used whole.
 
 Parameters
 ==========
@@ -24,7 +32,7 @@ df : DataFrame, default = None
 f0_range : list of two numbers, default = [63, 400]
     The lowest and highest f0 to consider, passed to `phon.get_f0_shs()` and `phon.VAD()`.
 
-threshold : float (0-1), default = 0.8
+threshold : float (0-1), default = 0.9
     Passed to `phon.VAD()`: frames with a **probv** greater than this are voiced.
 
 scale : bool, float or None, default = True
@@ -67,6 +75,7 @@ Example
     if df is None:
         if x is None or fs is None:
             raise ValueError('get_medianF0(): give the audio (`x` and `fs`) or a dataframe `df`.')
+        x = speech_sample(x, fs, SPEECH_DUR, threshold=threshold, f0_range=f0_range, scale=scale)
         df = get_f0_shs(x, fs, f0_range=list(f0_range), scale=scale)
 
     column = next((c for c in ['f0', 'F0'] if c in df.columns), None)

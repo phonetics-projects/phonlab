@@ -5,10 +5,11 @@ import warnings
 import numpy as np
 
 from ..utils.align_series import align_timeseries
+from .speech_sample_ import speech_sample
 
-HIGH_FACTOR = 1.5     # f0_range = [default[0], HIGH_FACTOR * q75] (the upper limit of Hirst, 2012)
-SEARCH_STRETCHES = 6  # in long audio, f0 is measured in this many stretches ...
-STRETCH_DUR = 10      # ... of this many seconds each, spread evenly through the signal
+HIGH_FACTOR = 1.75    # f0_range = [default[0], HIGH_FACTOR * q75]
+SPEECH_DUR = 20       # seconds of speech, from the middle of the audio, that f0 is measured in
+THRESHOLD = 0.9       # frames are speech where the `probv` of VAD() is above this
 STEP = 0.005
 
 
@@ -16,10 +17,13 @@ def get_f0_range(x, fs, start=0, end=-1, min_voiced=2.0, default=[60, 400], verb
     '''
     Choose the `f0_range` of the pitch tracking functions to suit the talker.
 
-    Only the top of the range is fitted to the talker.  f0 is measured with `phon.get_f0()` in the frames that
-    `phon.VAD()` finds voiced, and the range is [default[0], 1.5 * q75], where q75 is the 75th percentile of
-    those values.  The upper limit is that of Hirst (2012); the lower limit stays low, so that low tones and
-    creaky voice are not cut off.
+    Only the top of the range is fitted to the talker.  f0 is measured with `phon.get_f0_shs()` (searching the **default** range) in the frames where
+    the `probv` of `phon.VAD()` is above 0.9, and the range is [default[0], 1.75 * q75], where q75 is the 75th
+    percentile of those values.  The lower limit stays low, so that low tones and creaky voice are not cut off.
+
+    Audio longer than 20 seconds is first reduced to a sample of speech from near its middle: the parts of the
+    middle 80 seconds where `probv` is above 0.9, joined end to end (a longer stretch is used if that is less
+    than 20 seconds of speech).
 
 Parameters
 ==========
@@ -61,20 +65,13 @@ UserWarning
 Note
 ====
 
-Percentiles of a short recording depend on what happened to be said, so they are a poor guide to the talker's
-range.  In the FDA evaluation database, upper limits taken from 0.5 s of voiced speech left up to 25% of a
-talker's f0 values above the range, and limits from 2 s of speech up to 3%.  A single short sentence does not
-have 2 s of voicing.
+The 75th percentile of a short recording depends on what happened to be said.  In a recording of an
+interview, q75 of a stretch with 5 s of speech was within 10% of q75 of the whole recording in only about a
+quarter of the samples, and with 10 to 60 s in about half: the talker's pitch changed from one part of the
+conversation to another.  A single short sentence does not have 2 s of voicing.
 
 When you work with a long file, or many files from the same talker, choose the range once, from a stretch
 or a concatenation with plenty of speech, and pass it to the later calls.
-
-Audio longer than 60 seconds is measured in six 10 second stretches spread evenly from the start to the end.
-
-References
-==========
-    D. Hirst (2012) The analysis by synthesis of speech melody: from data to models.
-    `Journal of Speech Sciences`, 1(1), 55-83.
 
 Example
 =======
@@ -87,22 +84,20 @@ Example
     for chunk in chunks:
         df = phon.get_f0_acd(chunk, fs, f0_range=f0_range)
     '''
-    from .get_f0_ import get_f0      # imported here: those modules use this one
+    from .shs import get_f0_shs      # imported here: those modules use this one
     from .vad import VAD
 
     first = max(int(round(start * fs)), 0)
     last = len(x) if end == -1 else min(int(round(end * fs)), len(x))
     stretch = x[first:last]
 
-    n = int(STRETCH_DUR * fs)
-    if len(stretch) > SEARCH_STRETCHES * n:
-        starts = np.linspace(0, len(stretch) - n, SEARCH_STRETCHES).astype(int)
-        stretch = np.concatenate([stretch[s:s + n] for s in starts])
+    if len(stretch) > SPEECH_DUR * fs:
+        stretch = speech_sample(stretch, fs, SPEECH_DUR, threshold=THRESHOLD)
 
     f0 = np.empty(0)
     if len(stretch) >= min_voiced * fs and len(stretch) > 0.1 * fs:   # else there cannot be enough voicing
-        df = get_f0(stretch, fs, step=STEP)
-        vad = VAD(stretch, fs, step=STEP)
+        df = get_f0_shs(stretch, fs, f0_range=list(default), step=STEP)
+        vad = VAD(stretch, fs, step=STEP, threshold=THRESHOLD)
         voiced = align_timeseries(df[['sec']], vad, other_columns=['voiced'])['voiced'].to_numpy(dtype=bool)
         f0 = df['f0'].to_numpy(dtype=float)[voiced]
         f0 = f0[f0 > 0]

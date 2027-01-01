@@ -46,7 +46,8 @@ Settings that describe the talker
 ---------------------------------
 
 The main setting is ``f0_range``.  ``get_f0_range()`` chooses it from a talker's speech: it keeps the low limit
-at 60 Hz and puts the high limit at 1.5 times the 75th percentile of f0 (the upper limit of Hirst, 2012).  All
+at 60 Hz and puts the high limit at 1.75 times the 75th percentile of f0.  It measures f0 with ``get_f0_shs()`` in a sample of
+speech from near the middle of long audio (20 s of speech, looked for in the middle 80 s).  All
 of the functions above choose the range this way if you pass ``f0_range=None``.
 
 .. code-block:: Python
@@ -55,7 +56,9 @@ of the functions above choose the range this way if you pass ``f0_range=None``.
     df = phon.get_f0_acd(x, fs, f0_range=f0_range)
 
 Give ``get_f0_range()`` speech from one talker, with at least 2
-seconds of voicing; with less it returns [60, 400] and warns.  When
+seconds of voicing; with less it returns [60, 400] and warns.  A talker's
+pitch can move a good deal within one conversation, so a limit taken from a
+sample is only a rough guide to the top of the range.  When
 you analyze many files or chunks of audio from one talker, you can
 call it once and pass the same range to every call.  In a noisy
 recording it can go badly wrong: see :ref:`pitch-noise` below.
@@ -83,13 +86,14 @@ numbers:
 * **r**: the correlation of measured f0 with the reference f0.  Higher is better.
 * **Gross errors**: the percentage of frames where measured f0 was more than 20% from the reference f0.  Lower is better.
 * **Time**: milliseconds of processing per second of audio, on an Apple M1 Pro laptop.  Choosing the range is
-  not included; ``get_f0_range()`` takes about 6 to 7 ms per second of audio, once per talker.
+  not included; ``get_f0_range()`` took about 5 ms per second of FDA audio, once per talker.
 
 Only ``f0_range`` differs between the three columns:
 
 * **[60, 400]**: the same range for every talker and function.  (This is not the default of every function;
   see the table above.)
-* **auto**: the range that ``get_f0_range()`` chooses from a concatenation of the talker's audio files.
+* **auto**: the range that ``get_f0_range()`` chooses from a concatenation of the talker's audio files
+  (for FDA, [60, 241] for the man and [60, 488] for the woman).
 * **ideal**: the range with the lowest RMSE for each talker and function, found by trying multiples of both
   limits of the automatic range.  It shows what could be gained with a better choice of range.
   
@@ -106,29 +110,29 @@ FDA
      - auto
      - ideal
    * - ``get_f0_shs()``
-     - **18.8 / 0.97 / 2.6 / 3.4**
-     - **18.6 / 0.97 / 2.9 / 4.3**
-     - **12.6 / 0.98 / 1.8 / 3.4**
+     - **18.8 / 0.97 / 2.6 / 3.9**
+     - **19.8 / 0.96 / 2.9 / 5.0**
+     - **13.1 / 0.98 / 1.8 / 4.0**
    * - ``get_f0_acd()``
-     - 22.0 / 0.95 / 4.2 / 10
-     - 19.0 / 0.97 / 3.8 / 10
-     - 14.8 / 0.98 / 3.1 / 10
+     - 22.0 / 0.95 / 4.2 / 11
+     - 20.5 / 0.96 / 4.0 / 11
+     - 14.7 / 0.98 / 3.1 / 10
    * - ``get_f0_srh()``
-     - 26.0 / 0.94 / 4.4 / 44
-     - 19.2 / 0.96 / 3.6 / 43
-     - 15.5 / 0.98 / 3.0 / 42
+     - 26.0 / 0.94 / 4.4 / 46
+     - 20.0 / 0.96 / 3.7 / 46
+     - 15.8 / 0.98 / 3.1 / 44
    * - ``HNR()``
-     - 30.6 / 0.91 / 5.8 / 9.2
-     - 23.8 / 0.95 / 5.1 / 9.2
-     - 14.7 / 0.98 / 3.2 / 8.5
+     - 30.6 / 0.91 / 5.8 / 9.9
+     - 25.9 / 0.94 / 5.4 / 9.9
+     - 14.7 / 0.98 / 3.2 / 9.2
    * - ``get_f0()``
      - 34.6 / 0.89 / 7.1 / 14
-     - 32.2 / 0.91 / 6.8 / 14
-     - 14.6 / 0.98 / 3.0 / 8.3
+     - 35.8 / 0.89 / 7.0 / 14
+     - 14.9 / 0.98 / 3.1 / 8.3
    * - ``CPP()``
-     - 59.9 / 0.71 / 9.6 / 8.2
-     - 27.7 / 0.93 / 6.4 / 8.2
-     - 17.1 / 0.97 / 4.4 / 8.1
+     - 59.9 / 0.71 / 9.6 / 8.6
+     - 37.0 / 0.88 / 7.3 / 8.7
+     - 18.1 / 0.97 / 4.5 / 8.6
 
 ASCCD
 ~~~~~~~~~~~~~~~
@@ -143,29 +147,29 @@ ASCCD
      - auto
      - ideal
    * - ``get_f0_shs()``
-     - **21.5 / 0.96 / 3.7 / 1.6**
-     - **20.4 / 0.96 / 3.8 / 2.1**
-     - **19.7 / 0.96 / 3.5 / 2.3**
+     - **21.5 / 0.96 / 3.7 / 1.7**
+     - **20.7 / 0.96 / 3.7 / 2.1**
+     - **19.7 / 0.96 / 3.5 / 2.1**
    * - ``HNR()``
-     - 24.3 / 0.94 / 4.5 / 6.6
-     - 21.2 / 0.96 / 4.4 / 6.5
-     - 20.6 / 0.96 / 4.2 / 6.5
+     - 24.3 / 0.94 / 4.6 / 6.7
+     - 23.4 / 0.95 / 4.5 / 6.6
+     - 20.5 / 0.96 / 4.3 / 6.6
    * - ``get_f0_acd()``
-     - 27.4 / 0.92 / 6.6 / 8.7
-     - 24.4 / 0.94 / 6.1 / 8.5
-     - 22.8 / 0.95 / 5.7 / 8.5
+     - 27.4 / 0.92 / 6.6 / 9.1
+     - 26.1 / 0.93 / 6.4 / 9.0
+     - 22.6 / 0.95 / 5.6 / 9.0
    * - ``get_f0_srh()``
-     - 31.5 / 0.90 / 5.7 / 44
-     - 25.1 / 0.94 / 4.6 / 43
-     - 24.0 / 0.94 / 4.4 / 43
+     - 31.5 / 0.90 / 5.7 / 45
+     - 26.5 / 0.93 / 4.7 / 45
+     - 24.2 / 0.94 / 4.4 / 44
    * - ``get_f0()``
      - 44.0 / 0.82 / 8.7 / 12
-     - 33.0 / 0.90 / 7.7 / 12
-     - 27.7 / 0.92 / 5.7 / 7.6
+     - 36.5 / 0.88 / 8.0 / 12
+     - 27.7 / 0.92 / 5.7 / 7.7
    * - ``CPP()``
-     - 54.1 / 0.75 / 8.7 / 7.2
-     - 29.3 / 0.92 / 5.7 / 7.2
-     - 24.3 / 0.94 / 5.2 / 7.3
+     - 54.1 / 0.75 / 8.7 / 7.4
+     - 43.1 / 0.84 / 6.8 / 7.4
+     - 24.2 / 0.94 / 5.1 / 7.3
 
 .. _pitch-noise:
 
@@ -186,38 +190,36 @@ Here babble noise was mixed into each FDA file at a signal-to-noise ratio of +10
      - auto
      - ideal
    * - ``get_f0_shs()``
-     - **73.1 / 0.57 / 31.4 / 3.4**
-     - 100.7 / 0.15 / 54.1 / 5.5
-     - 32.3 / 0.90 / 13.1 / 4.3
+     - **73.1 / 0.57 / 31.4 / 3.7**
+     - 72.7 / 0.58 / 31.3 / 4.7
+     - **21.8 / 0.95 / 9.1 / 4.5**
    * - ``HNR()``
      - 72.0 / 0.52 / 35.5 / 9.5
-     - 90.5 / 0.23 / 54.7 / 10
-     - 26.6 / 0.93 / 15.3 / 8.7
+     - 66.8 / 0.61 / 34.7 / 9.6
+     - 27.0 / 0.93 / 14.9 / 8.8
    * - ``get_f0()``
      - 87.7 / 0.43 / 44.4 / 13
-     - 100.9 / 0.19 / 56.8 / 13
-     - **24.8 / 0.94 / 11.6 / 7.9**
+     - 87.3 / 0.44 / 44.4 / 13
+     - 24.7 / 0.94 / 11.7 / 8.0
    * - ``get_f0_srh()``
-     - 79.2 / 0.34 / 39.7 / 44
-     - 88.8 / 0.20 / 50.4 / 43
-     - 26.7 / 0.93 / 13.8 / 42
+     - 79.2 / 0.34 / 39.7 / 46
+     - **62.3 / 0.61 / 28.4 / 46**
+     - 27.5 / 0.93 / 13.4 / 44
    * - ``CPP()``
      - 94.4 / 0.32 / 46.5 / 8.5
-     - 83.4 / 0.32 / 52.5 / 8.5
-     - 34.1 / 0.89 / 21.4 / 8.4
+     - 69.8 / 0.60 / 42.2 / 8.4
+     - 36.2 / 0.88 / 24.4 / 8.3
    * - ``get_f0_acd()``
      - 82.2 / 0.30 / 49.3 / 13
-     - 91.3 / 0.12 / 60.5 / 13
-     - 30.0 / 0.91 / 17.1 / 11
+     - 80.3 / 0.34 / 48.6 / 13
+     - 25.3 / 0.94 / 15.1 / 12
 
-In this much noise every function makes many gross errors.  ``get_f0_range()`` did harm here: it took
-the noise for voicing and set the woman's upper limit at 231 Hz, below her median f0 of 250 Hz, so the
-**auto** column has more gross errors than [60, 400].  With the ranges chosen from the clean audio instead,
-gross errors were 31 to 47%, the same as or a little lower than with [60, 400].  Only the ideal ranges, which
-are much narrower (for the woman, lower limits of 150 to 180 Hz and upper limits of 277 to 323 Hz), brought
-the number of gross errors down to 12 to 21%.  This suggests that the user should carefully hand-select
-f0_range for speech in noise, and even then that the none of the pitch trackers will be as accurate as they
-they are in the quiet.
+In this much noise every function makes many gross errors.  The **auto** range had as many or slightly fewer
+than [60, 400] (``get_f0_srh()`` gained the most), and ranges chosen from the clean audio did no better, with
+gross errors of 26 to 49%.  Only the ideal ranges, which are much narrower (for the woman, a lower limit of
+180 Hz and upper limits of 305 to 349 Hz), brought the number of gross errors down to 9 to 24%.  This
+suggests that the user should carefully hand-select f0_range for speech in noise, and even then none of the
+pitch trackers will be as accurate as they are in the quiet.
 
 What to use
 ~~~~~~~~~~~
@@ -225,8 +227,11 @@ What to use
 * For f0 in quiet recordings, ``get_f0_shs()`` had the fewest gross errors on both databases and was the
   fastest. This tracker is thus the one chosen for use in ``get_f0_range``.
 * Give the functions the talker's range.  It helped most where [60, 400] was far from the talker's range,
-  especially with ``CPP()`` and ``get_f0()``.  In noisy recordings, set ``f0_range`` yourself, as narrowly as
-  you can, or at least choose it from a quiet recording of the same talker.
+  especially with ``CPP()``.  The automatic range does not always beat [60, 400]: for the FDA woman,
+  whose automatic upper limit is 488 Hz, several functions did a little worse with it, and ``CPP()``
+  clearly worse, as it did with the women of the ASCCD.  In noisy
+  recordings, set ``f0_range`` yourself, as narrowly as you can, or at least choose it from a quiet
+  recording of the same talker.
 * ``get_f0_acd()`` gives no f0 in 2 to 3% of the voiced frames of clean speech; its errors are measured on the
   others.
 * ``get_f0_shs()`` uses a longer window for low pitched voices, which is needed to measure subharmonics.  Its

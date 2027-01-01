@@ -18,7 +18,6 @@ FMIN = 200
 REF_F1 = 500.0                 # the F1 (Hz) that SR and the internal constants of _zc2() / _ifc_frame() are sized for
 FRAME_LENGTH = 0.02            # default analysis frame, seconds (20 ms; see IFC_formants())
 STEP = 0.01                    # default interval between frames, seconds (10 ms)
-CHOOSE_SPEAKER_SECONDS = 15    # speaker=-1 chooses the preset from this much audio at the start
 MIN_FRAME_SAMPLES = 120        # shorter frames have too few samples for the band-pass filters' padding (10 ms at 12 kHz)
 
 # Speaker parameters used in IFC tracking.  params[0] is the long vocal tract preset, params[1] medium, params[2] short.
@@ -513,10 +512,10 @@ speaker : int or dict, default = 0
       * 0 = long vocal tract
       * 1 = medium vocal tract
       * 2 = short vocal tract.
-      * -1 = choose 0 or 1 automatically, by calling `phon.choose_speaker()` on the first 15
-        seconds of **x** (2 is never chosen).  If that stretch is not representative of the
-        talker, call `choose_speaker()` on a better one and pass the speaker it returns.  Do the
-        same when a long recording is analyzed in chunks, so that every chunk uses one preset.
+      * -1 = choose 0 or 1 automatically, by calling `phon.choose_speaker()` on **x**, which
+        measures a sample of speech from near its middle (2 is never chosen).  If that is not
+        representative of the talker, call `choose_speaker()` on a better stretch and pass the
+        speaker it returns.  Do the same when a long recording is analyzed in chunks, so that every chunk uses one preset.
 
     See the note below on using a python dict as the speaker definition.
 
@@ -635,7 +634,7 @@ Use Inverse Filter Control to track formants in a file
 """
 
     if not isinstance(speaker, dict) and speaker == -1:
-        speaker, _ = choose_speaker(x, fs, end=CHOOSE_SPEAKER_SECONDS, verbose=verbose)
+        speaker, _ = choose_speaker(x, fs, verbose=verbose)
     speaker = resolve_speaker_params(speaker)       # a preset number or a dict -> the full, validated dict
     sr = analysis_rate(speaker['ref_f1'])
     expected = FRAME_LENGTH * REF_F1 / speaker['ref_f1']    # the default frame (20 ms for speech), scaled to this speaker

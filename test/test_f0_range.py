@@ -21,7 +21,7 @@ def voice(f0, dur):
 
 def test_only_the_top_is_fitted():
     low, high = phon.get_f0_range(voice(120, 4), FS)
-    assert low == 60 and high == pytest.approx(180, abs=3)
+    assert low == 60 and high == pytest.approx(210, abs=4)
     assert phon.get_f0_range(voice(120, 4), FS, default=[50, 500])[0] == 50
 
 

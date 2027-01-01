@@ -97,22 +97,3 @@ def test_returns_one_step_above_the_lowest_bic(capsys):
     order = phon.choose_order(utterance(6), FS, verbose=True)
     best = int(capsys.readouterr().out.split("lowest BIC at order ")[1].split(",")[0])
     assert order == min(best + 2, 22)
-
-
-def test_long_audio_is_searched_in_stretches(monkeypatch):
-    module = sys.modules["phonlab.acoustic.choose_order_"]
-    lengths = []
-    real = module.amplitude_envelope
-
-    def spy(y, fs, **kw):
-        lengths.append(len(y) / fs)
-        return real(y, fs, **kw)
-
-    monkeypatch.setattr(module, "amplitude_envelope", spy)
-    x = np.tile(utterance(10), 30)  # about 2 minutes
-    order = phon.choose_order(x, FS)
-    assert lengths == [10] * 6
-    assert order % 2 == 0
-    lengths.clear()
-    phon.choose_order(x[:30 * FS], FS)
-    assert lengths == [30]

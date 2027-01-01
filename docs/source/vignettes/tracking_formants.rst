@@ -50,10 +50,12 @@ derive these measures:
 
 .. code-block:: Python
 
-    speaker, deltaF = phon.choose_speaker(x, fs, start=0, end=15)
+    speaker, deltaF = phon.choose_speaker(x, fs)
     df = phon.IFC_formants(x,fs,speaker=speaker)
 
-Give it speech from one talker with a variety of vowels.  When you
+Give it speech from one talker with a variety of vowels.  Both ``choose_speaker()`` and
+``choose_order()`` measure a sample of speech from near the middle of long audio: they look in the
+middle 20 s for 5 s of speech (frames where the ``probv`` of ``VAD()`` is above 0.9).  When you
 analyze many files or chunks of audio from one talker, call it once
 and pass the same value to every call.
 
@@ -114,55 +116,55 @@ that we have reference formants, which we don't have in practice.
    * - ``IFC_formants()`` - best
      - 93.8 / 96.9 / 94.4
      - 57 / 90 / 104
-     - 10
+     - 17
    * - ``RLPC_formants()`` - best
      - 93.4 / 96.9 / 93.0
      - 54 / 89 / 127
-     - 19
+     - 20
    * - ``IFC_formants(speaker=-1)`` - auto
-     - 93.7 / 96.3 / 93.2
-     - 57 / 94 / 112
-     - 41
+     - 93.7 / 96.3 / 93.0
+     - 57 / 94 / 113
+     - 50
    * - ``RLPC_formants()`` - auto
      - 93.0 / 96.7 / 92.5
      - 55 / 89 / 130
-     - 24
+     - 25
    * - ``LPC_formants()`` - best
      - 92.7 / 96.4 / 91.7
      - 56 / 95 / 140
-     - 7
+     - 8
    * - ``IFC_formants(speaker=0)`` - fixed
      - 93.6 / 96.0 / 90.9
      - 57 / 96 / 124
-     - 10
+     - 17
    * - ``LPC_formants()`` - auto
      - 92.5 / 96.2 / 91.1
      - 56 / 95 / 143
-     - 10
+     - 11
    * - ``TVLP_formants()`` - best
-     - 92.4 / 95.3 / 92.1
-     - 65 / 105 / 120
-     - 80
+     - 92.4 / 95.2 / 92.0
+     - 65 / 105 / 121
+     - 70
    * - ``RLPC_formants(order=12)`` - fixed
      - 92.3 / 95.8 / 91.1
      - 62 / 104 / 153
-     - 19
+     - 20
    * - ``LPC_formants(order=12)`` - fixed
      - 91.7 / 95.4 / 90.0
      - 62 / 108 / 163
-     - 7
+     - 8
    * - ``TVLP_formants()`` - fixed/defaults
-     - 91.7 / 94.6 / 90.6
-     - 69 / 113 / 133
-     - 80
+     - 91.6 / 94.6 / 90.6
+     - 69 / 114 / 134
+     - 70
    * - ``DPPT_formants()`` - best: ``deltaF`` from ``choose_speaker()``
      - 92.0 / 87.5 / 83.2
-     - 67 / 160 / 197
-     - 60
+     - 67 / 161 / 197
+     - 66
    * - ``DPPT_formants(deltaF=1050)`` - fixed
      - 91.9 / 84.6 / 75.4
      - 67 / 184 / 266
-     - 29
+     - 33
 
 Women and men
 ~~~~~~~~~~~~~
@@ -184,7 +186,7 @@ best:
      - Usual best setting, men
    * - IFC, automatic
      - 94.1 / 93.2 / 90.0
-     - 93.4 / 97.9 / 94.8
+     - 93.4 / 97.9 / 94.5
      - --
      - --
    * - IFC - best
@@ -213,20 +215,20 @@ best:
      - ``order`` 12 (56 of 64)
      - ``order`` 14 (78 of 128)
    * - TVLP, default
-     - 93.3 / 92.4 / 90.2
-     - 90.8 / 95.7 / 90.9
+     - 93.3 / 92.3 / 90.1
+     - 90.8 / 95.7 / 90.8
      - --
      - --
    * - TVLP - best
-     - 93.3 / 92.6 / 90.0
-     - 91.9 / 96.6 / 93.1
+     - 93.3 / 92.5 / 89.9
+     - 91.9 / 96.6 / 93.0
      - ``order`` 8 (62 of 64)
      - ``order`` 8 (98 of 128)
    * - DPPT - best
-     - 92.1 / 80.6 / 81.8
+     - 92.0 / 80.6 / 81.8
      - 91.9 / 90.9 / 83.9
-     - ``deltaF`` 1155 Hz (median)
-     - ``deltaF`` 980 Hz (median)
+     - ``deltaF`` 1154 Hz (median)
+     - ``deltaF`` 982 Hz (median)
 
 Fixed settings matter
 ~~~~~~~~~~~~~~~~~~~~~
@@ -269,7 +271,7 @@ The mean FDR of F1-F3 for each fixed setting:
      - 10
      - 12
    * - mean FDR
-     - 52.8
+     - 52.7
      - 92.3
      - 70.6
      - 44.1
@@ -313,8 +315,8 @@ What to use
 
 * IFC, RLPC and LPC with automatic settings are close to each other, and are good general choices for
   adult speech.
-* LPC is the fastest.  ``speaker=-1`` adds the cost of ``choose_order()``: about 0.4 s per call
-  for files of 15 s or more, and about 30 ms per second of shorter ones.
+* LPC is the fastest.  ``speaker=-1`` adds the cost of ``choose_speaker()``: about 0.5 s per call
+  for long files, and about 30 ms per second of audio for files of 5 s or less.
 * An LPC order that is wrong costs much more accuracy than the choice among these methods.
 * DPPT reports peaks of a smoothed spectrum, so close formants are often merged into one.  That is
   why it scores lower on F2 and F3 when compared with vocal tract resonances.
@@ -355,8 +357,8 @@ best or best-known trackers:
      - 92.5 / 92.3 / 76.5
      - 63 / 129 / 240
    * - ``IFC_formants(speaker=-1)``
-     - 93.7 / 96.3 / 93.2
-     - 57 / 94 / 112
+     - 93.7 / 96.3 / 93.0
+     - 57 / 94 / 113
 
 
 Limits of this study

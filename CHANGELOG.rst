@@ -29,6 +29,22 @@ documentation stays on Read the Docs, e.g. https://phonlab.readthedocs.io/en/v0.
 The docs for the newest release are at https://phonlab.readthedocs.io/en/stable/ .
 
 
+Unreleased
+----------
+
+Breaking changes
+~~~~~~~~~~~~~~~~
+
+* **The talker parameters are chosen from a sample of speech near the middle of the audio**: frames where the
+  ``probv`` of ``VAD()`` is above 0.9.  ``choose_order()`` and ``choose_speaker()`` take 5 s of speech from the
+  middle 20 s; ``get_medianF0()`` takes 10 s from the middle 40 s, and ``get_f0_range()`` 20 s from the middle
+  80 s.  More audio is used when that holds too little speech.  This can change the values chosen for long recordings.
+* ``IFC_formants(speaker=-1)`` chooses the preset from the whole of **x** (from its middle), not the first 15 s.
+* ``get_f0_range()`` now returns ``[60, 1.75 * q75]``, where q75 is the 75th percentile of f0 (the factor was
+  1.5), with f0 measured by ``get_f0_shs()``.
+* ``get_medianF0()`` has ``threshold=0.9`` (0.8), which also affects the ``f0median`` that ``gci()`` and
+  ``TVLP_formants()`` estimate.
+
 0.3.1 (2026-12-30)
 ------------------
 

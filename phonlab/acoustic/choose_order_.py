@@ -2,21 +2,20 @@ import numpy as np
 from librosa import util, lpc
 from scipy.signal import lfilter,windows,find_peaks
 from ..acoustic.amp_env import amplitude_envelope
+from ..acoustic.speech_sample_ import speech_sample
 
 PENALTY = 2.5        # multiplies the usual BIC penalty, order*log(n)
 ORDER_STEP = 2       # the orders tested are this far apart, and this is added to the best one
 LEVEL_RANGE = 25     # frames are only taken where the envelope is within this many dB of its maximum
-SEARCH_STRETCHES = 6 # in long audio, frames are looked for in this many stretches ...
-STRETCH_DUR = 10     # ... of this many seconds each, spread evenly through the signal
 
 def choose_order(x,fs,length=0.03, n_frames=10, robust=False, verbose=False):
     '''The most impactful parameter in LPC formant tracking is the 'order', the number of LPC coefficients to use in calculating a fit to the spectrum.  Many authors propose a rule of thumb having to do with the expected number of formants in the analyzed frequency range: namely that the order should be 2*nf + 2 (two times the number of formants expected in the frequency range of the analysis [0, fs/2] plus 2). 
     
 This function instead tests a number of different values of LPC order (from fs/1000 - 2 to fs/1000 + 6, in steps of 2) using several (n_frames) frames of audio.  The procedure is to (1) find the peaks of the band-limited (120Hz to 3000Hz) amplitude envelope of `x`, (2) take a frame of audio waveform samples around each of the `n_frames` highest peaks, (3) calculate LPC coefficients and the Bayesian Information Criterion (BIC) of the LPC residual for each of the orders in each frame, with the BIC penalty for the number of coefficients multiplied by 2.5, (4) find the order that has the lowest sum of the BICs when the BICs, and (5) return that order plus 2 (but not more than the highest order tested).  Steps 3 and 5 were chosen to give the most accurate formant tracks on the VTR corpus of hand-corrected formants.
 
-The frames are chosen to sample several different vowels, taken where the amplitude envelope is within 25 dB of its maximum. If the audio has fewer than `n_frames` separate peaks (for example, a recording of one vowel), the remaining frames are taken at the highest parts of the envelope that are not already covered, with the frames overlapping by up to half of their length.
+Audio longer than 5 seconds is first reduced to a sample of speech from near its middle: the parts of the middle 20 seconds where the `probv` of `phon.VAD()` is above 0.9, joined end to end.  If that is less than 5 seconds of speech, a longer stretch around the middle is used.  (With less than 1 second of speech in the whole signal, the middle 20 seconds are used as they are.)
 
-When the audio is longer than 60 seconds the frames are taken from six 10 second stretches spread evenly from the start to the end of the signal.
+The frames are chosen to sample several different vowels, taken where the amplitude envelope is within 25 dB of its maximum. If the audio has fewer than `n_frames` separate peaks (for example, a recording of one vowel), the remaining frames are taken at the highest parts of the envelope that are not already covered, with the frames overlapping by up to half of their length.
 
 Parameters
 ----------
@@ -47,29 +46,18 @@ Returns
     frame_length = int(fs*length)
     half_frame = frame_length//2
     # ----- 2. find the centers of the frames: the highest peaks in the bandpassed signal, at least 0.1 sec apart
-    # in long signals look only in some stretches of the signal, spread from the start to the end
-    stretch = int(STRETCH_DUR*fs)
-    if len(x) > SEARCH_STRETCHES*stretch:
-        starts = np.linspace(0, len(x)-stretch, SEARCH_STRETCHES).astype(int)
-    else:
-        starts, stretch = [0], len(x)
+    x = speech_sample(x, fs)
     peak_gap = max(int(0.1*fs), 1)
     hop = max(half_frame, 1)
     # candidate frame centers (sample numbers in x) and the envelope there: the peaks, and a grid of points
-    peak_at, peak_env, grid_at, grid_env = [], [], [], []
-    for s in starts:
-        # only the locations and relative heights of the peaks are used
-        env, _ = amplitude_envelope(x[s:s+stretch],fs,target_fs=fs,bounds=bounds,scale=None)
-        peaks, _ = find_peaks(env, distance=peak_gap)
-        if len(peaks) == 0 or env[peaks].max() < env.max():
-            peaks = np.append(peaks, np.argmax(env))   # (find_peaks() does not find a peak at the very start or end)
-        peak_at.append(peaks + s)
-        peak_env.append(env[peaks])
-        grid = np.arange(0, len(env), hop)
-        grid_at.append(grid + s)
-        grid_env.append(env[grid])
-    peak_at, peak_env = np.concatenate(peak_at), np.concatenate(peak_env)
-    grid_at, grid_env = np.concatenate(grid_at), np.concatenate(grid_env)
+    # only the locations and relative heights of the peaks are used
+    env, _ = amplitude_envelope(x,fs,target_fs=fs,bounds=bounds,scale=None)
+    peak_at, _ = find_peaks(env, distance=peak_gap)
+    if len(peak_at) == 0 or env[peak_at].max() < env.max():
+        peak_at = np.append(peak_at, np.argmax(env))   # (find_peaks() does not find a peak at the very start or end)
+    peak_env = env[peak_at]
+    grid_at = np.arange(0, len(env), hop)
+    grid_env = env[grid_at]
     threshold = peak_env.max() * 10**(-LEVEL_RANGE/20)
 
     centers = []
