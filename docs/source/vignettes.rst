@@ -7,6 +7,7 @@ Vignettes
     vignettes/visualizing_audio
     vignettes/acoustic_measurements
     vignettes/textgrids
+    vignettes/corpus_vowels
     vignettes/tracking_formants
     vignettes/pitch_tracking
     vignettes/chunked_processing
