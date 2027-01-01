@@ -20,26 +20,26 @@ def voice(f0, dur):
 
 
 def test_only_the_top_is_fitted():
-    low, high = phon.get_f0_range(voice(120, 4), FS)
+    low, high = phon.get_f0_range(voice(120, 12), FS)
     assert low == 60 and high == pytest.approx(210, abs=4)
-    assert phon.get_f0_range(voice(120, 4), FS, default=[50, 500])[0] == 50
+    assert phon.get_f0_range(voice(120, 12), FS, default=[50, 500])[0] == 50
 
 
 def test_too_little_speech_gives_the_default():
-    with pytest.warns(UserWarning, match='voiced speech'):
-        assert phon.get_f0_range(voice(120, 1), FS) == [60, 400]
+    with pytest.warns(UserWarning, match='s of speech'):
+        assert phon.get_f0_range(voice(120, 8), FS) == [60, 400]
     with pytest.warns(UserWarning):
         assert phon.get_f0_range(np.zeros(10), FS, default=[50, 500]) == [50, 500]
 
 
 def test_long_audio_is_sampled():
     x = voice(120, 75)
-    assert phon.get_f0_range(x, FS) == phon.get_f0_range(x[:4 * FS], FS)
+    assert phon.get_f0_range(x, FS) == phon.get_f0_range(x[:12 * FS], FS)
 
 
 @pytest.mark.parametrize("func", TRACKERS, ids=lambda f: f.__name__)
 def test_none_is_the_same_as_the_chosen_range(func):
-    x = voice(120, 3)
+    x = voice(120, 12)
     f0_range = phon.get_f0_range(x, FS)
     auto, given = func(x, FS, f0_range=None), func(x, FS, f0_range=f0_range)
     assert auto.equals(given)

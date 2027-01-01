@@ -42,6 +42,9 @@ Breaking changes
 * ``IFC_formants(speaker=-1)`` chooses the preset from the whole of **x** (from its middle), not the first 15 s.
 * ``get_f0_range()`` now returns ``[60, 1.75 * q75]``, where q75 is the 75th percentile of f0 (the factor was
   1.5), with f0 measured by ``get_f0_shs()``.
+* ``get_f0_range()`` fits a range only to 10 s or more of speech (new ``min_speech`` parameter).  With less it
+  returns [60, 400] and warns, so ``CPP()`` and ``get_f0_shs()`` on short files use [60, 400] unless you pass
+  ``f0_range``.
 * ``get_medianF0()`` has ``threshold=0.9`` (0.8), which also affects the ``f0median`` that ``gci()`` and
   ``TVLP_formants()`` estimate.
 

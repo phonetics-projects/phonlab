@@ -77,7 +77,9 @@ def evaluate(load_audio, arg, out, prefix):
     talkers = list(audio)
     seconds = sum(len(x)/fs for s in talkers for x, fs, *_ in audio[s])
     joined = {s: (np.concatenate([x for x, *_ in audio[s]]), audio[s][0][1]) for s in talkers}
-    auto = {s: tuple(b.phon.get_f0_range(*joined[s])) for s in talkers}
+    with warnings.catch_warnings():      # stop if a talker has too little speech for a range to be fitted
+        warnings.filterwarnings('error', message='get_f0_range')
+        auto = {s: tuple(b.phon.get_f0_range(*joined[s])) for s in talkers}
     print('automatic ranges:', auto, flush=True)
     jobs = []
     for s in talkers:
