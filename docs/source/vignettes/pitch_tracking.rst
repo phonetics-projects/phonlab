@@ -1,5 +1,5 @@
-Pitch Tracking
-==============
+More detail: Pitch Tracking
+===========================
 
 Phonlab has several functions that measure the fundamental frequency
 of voicing (f0).  This page shows how to call each one, which of its

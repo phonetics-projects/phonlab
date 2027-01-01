@@ -525,7 +525,7 @@ Unstressed vowels are shorter.  Unstressed /i/ and /e/ have a lower F2, and
 unstressed /u/ a higher one, so all three are closer to the middle of the vowel
 space.  Unstressed /a/ has a lower F1, which also brings it toward the middle.
 
-This is a description, not a statistical test.  The stressed and unstressed
+This is a descriptive look with no statistical modeling.  The stressed and unstressed
 vowels come from different words and phonetic contexts, which the
 ``prev_phone1``, ``next_phone1`` and ``word`` columns would let you examine.
 
@@ -544,7 +544,7 @@ Things to try
   results.
 - Save the formant tracks for each file, so that
   you can change the measurement points or selectively recompute
-  formants without tracking the all of the formants again.
+  formants without tracking all of the formants again.
 
 References
 ----------

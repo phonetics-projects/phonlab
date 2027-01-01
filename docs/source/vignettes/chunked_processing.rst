@@ -1,5 +1,5 @@
-Processing long audio files in chunks
-=====================================
+More detail: Processing long audio files
+========================================
 
 With long audio files, an interactive application should not make its
 user wait for a whole recording to be analyzed before it shows
@@ -13,7 +13,7 @@ recording, processed as a whole, versus processed in chunks that are
 
 In many cases audio is more accurately analyzed if it is scaled to an
 appropriate amplitude level, however, if the relative amplitude is of
-interest then the process of scaling the amplitude should be done only
+interest then the process of amplitude scaling should be done only
 once for the file before breaking it into chunks for further analysis.
 
 
@@ -47,7 +47,7 @@ Step by step
 
 This prep_audio step is fast because it doesn't have to do very much.
 We save some more intensive operations for the chunk-by-chunk
-processing.  ``target_fs=None`` keeps the sampling rate.  Do not leave
+processing.  ``target_fs=None`` keeps the sampling rate unchanged.  Do not leave
 it out: the default resamples to 32000 Hz.  ``preemph`` is 0 by
 default; leave it that way, to keep the first step quick and to avoid
 accidentally applying preemphasis twice.  By default ``prep_audio()``
@@ -120,7 +120,7 @@ To keep the user interface responsive, run the loop in a background thread or pr
 
 A setting that is left at a fixed default is the same for every chunk.  Two kinds of setting are not safe:
 
-* **Settings that a function estimates from its input** when you do not give them.  With ``order=-1`` the LPC
+* **Settings that a function estimates from its input**  With ``order=-1`` the LPC
   order is chosen by ``choose_order()``, separately for each chunk.  ``gci()`` estimates ``f0median``, and ``TVLP_formants()`` estimates ``f0median``.
 * **Settings that you estimate from the audio**, such as ``f0median`` or ``deltaF`` in
   ``DPPT_formants()``.  We usually want to estimate these once for talker, not once per chunk.

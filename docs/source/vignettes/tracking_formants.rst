@@ -1,5 +1,5 @@
-Tracking formants
-=================
+More detail: Tracking formants
+==============================
 
 phonlab has five formant trackers.  This page shows how to call each one, which of its parameters
 matter most, and how accurately they match hand-corrected data, and at what processing speed.
