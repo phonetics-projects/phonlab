@@ -10,19 +10,8 @@ The package also includes functions to :doc:`prep_audio` (read sound files, extr
 Keith Johnson and Ronald Sprouse
 
 
-Installation
-------------
-
->>> pip install phonlab
-
-
-How to Cite
------------
-
-If you use this software in published research please cite it in a way that directs readers to this documentation page. 
-
-
-    Phonlab Development Team (2025). `Phonlab: A collection of python functions for doing Phonetics`.  https://phonlab.readthedocs.io/ 
+New users should begin with :doc:`getting_started`, which explains how
+to install phonlab and how to cite it, and then try the :doc:`vignettes`.
 
 
 Examples
@@ -45,6 +34,7 @@ Table of Contents
 .. toctree::
     :maxdepth: 2
 
+    getting_started
     prep_audio
     acoustphon
     articphon
