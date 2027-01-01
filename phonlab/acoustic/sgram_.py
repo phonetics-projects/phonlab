@@ -68,6 +68,9 @@ def typed_sgram(x, fs, type, length, step=None, verbose=False, prep_scale=True, 
     `length` is the analysis window length (sec), or None to use the default of the `type`.  `step` is the
     time between spectra (sec), or None to use the default of the `type`.
 
+    The top frequency of the analysis is fs/2, and `x` is not resampled.  For `type='lpc'`, downsample `x` to
+    16000 Hz or less first (e.g. with `prep_audio()`).
+
     Returns
     =======
     ts : ndarray
@@ -183,7 +186,7 @@ def sgram(x,fs, start=0, end=-1, tf=8000, band='wb', preemph = 0.94, font_size =
         * 'fft' - a Blackman-Harris windowed FFT magnitude spectrogram in dB, from `compute_sgram()`.
         * 'multitaper' - a multitaper power spectrogram in dB, from `compute_mt_sgram()`. The effective bandwidth is determined by the analysis window length and the time-bandwidth product, so the defaults are a 20 ms window (`length=0.02`) and `NW=3` (a half-bandwidth of NW/length = 150 Hz).  Pass `length` and `NW` to change them.
         * 'cepstral' - a cepstrally smoothed spectrogram (the spectral envelope without the harmonics), from `cepstral_smooth()`.  The analysis window is 40 ms (pass `length` to change it), the default step is 2 ms, and the amount of smoothing is set by `lift`.
-        * 'lpc' - a spectrogram of the spectral envelope found by robust linear prediction, from `RLPC_formants()`, computed as in `nasality()`.  The analysis window is 30 ms (pass `length` to change it), the default step is 2 ms, and the LPC order is chosen automatically unless `order` is passed.  The LPC spectrum is evaluated with a 2**13 point FFT (pass `nfft_order` to change it).
+        * 'lpc' - a spectrogram of the spectral envelope found by robust linear prediction, from `RLPC_formants()`, computed as in `nasality()`.  The analysis window is 30 ms (pass `length` to change it), the default step is 2 ms, and the LPC order is chosen automatically unless `order` is passed.  The LPC spectrum is evaluated with a 2**13 point FFT (pass `nfft_order` to change it).  `tf` shouldn't be higher than 8000 (see `RLPC_formants()`).
         * 'mel' - a log mel-frequency spectrogram from `compute_mel_sgram()`.  The window length (64 ms) and frequency range (80-7600 Hz) are fixed by that function. `tf` is treated as at least 8000, and the frequency axis is in mels. The default step is 10 ms; pass `step` to change it.
         * 'bark' - an auditory (critical band) spectrogram from `Audspec.make_zgram()`.  The frequency axis is in Bark.  The default step is 5 ms; pass `step` to change it.
     verbose : boolean, default = False

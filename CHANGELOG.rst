@@ -48,6 +48,13 @@ Breaking changes
 * ``get_medianF0()`` has ``threshold=0.9`` (0.8), which also affects the ``f0median`` that ``gci()`` and
   ``TVLP_formants()`` estimate.
 
+Added
+~~~~~
+
+* ``RLPC_formants()``, and so ``sgram()`` and ``typed_sgram()`` with ``type='lpc'``, warn when the top
+  frequency is above 8000 Hz (audio sampled above 16000 Hz in ``typed_sgram()``).  At those rates the analysis
+  can raise ``ValueError: array must not contain infs or NaNs``, so downsample the audio first.
+
 0.3.1 (2026-12-30)
 ------------------
 

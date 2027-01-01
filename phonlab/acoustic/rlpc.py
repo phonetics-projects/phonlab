@@ -1,3 +1,4 @@
+import warnings
 import numpy as np
 from librosa import util, lpc, frames_to_time
 from scipy.signal import fftconvolve, lfilter
@@ -43,7 +44,9 @@ def RLPC_formants(x, fs, tf = 6000, preemph = 0.94,order = -1, step = 0.01,
     fs : int
         the sampling rate of samples in x. 
     tf : int (default = 6000)
-        The top frequency of the analysis band.  The input signal will be resampled to a rate of tf*2.  
+        The top frequency of the analysis band.  The input signal will be resampled to a rate of tf*2.  It
+        shouldn't be higher than 8000 Hz (a `UserWarning` is issued if it is): the function reports no more
+        than four formants, and at higher sampling rates the LPC analysis can fail.
     preemph : float (default = 0.94)
         value of a high frequency preemphasis (spectral tilt) factor (0-1).
     order : int (default = -1)
@@ -82,6 +85,9 @@ def RLPC_formants(x, fs, tf = 6000, preemph = 0.94,order = -1, step = 0.01,
     C.H. Lee (1988) On robust prediction of speech. `IEEE Transactions on Acoustics, Speech and Signal Processing`, 36,5: 642-650.
     
     """
+    if tf > 8000:
+        warnings.warn(f"RLPC_formants(): the top frequency (tf={tf} Hz) shouldn't be higher than 8000 Hz. "
+                      "Choose a lower top frequency.", UserWarning, stacklevel=3)
     target_fs = tf*2
     
     x, fs = prep_audio(x, fs, target_fs = target_fs, preemph = preemph,
