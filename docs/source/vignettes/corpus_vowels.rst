@@ -1,27 +1,38 @@
 Working with a Corpus: Vowels
 =============================
 
-The other vignettes work with one recording at a time.  This one is a complete
-example of a small corpus study: we measure the vowel formants of 100 speakers
-of Mexican Spanish, normalize for differences in vocal tract length, and
-compare stressed and unstressed vowels.  The steps are the same in many
-projects.
+The preceding vignettes illustrated some phonlab functions one
+recording at a time.  This one is a complete example of a small corpus
+study: we measure the vowel formants of 100 speakers of Mexican
+Spanish, normalize for differences in vocal tract length, and compare
+stressed and unstressed vowels.  The steps here are relevant to how
+you could use phonlab in many projects.  One complication that we
+faced with the Dimex corpus is that the annotations are not in
+textgrid files; instead they are in plain text tables.  So the
+illustration shows how to read such tables into annotation dataframes.
 
-1. Work out how to read the corpus's label files.
+The steps that will be illustrated in this vignette are:
+
+1. Work out how to read the annotation files.
 2. Measure **one** recording, and check the result.
-3. Put those steps in a function.
+3. Put those steps into a callable python function.
 4. Run the function on every recording, and collect the results in one table.
 5. Check, normalize and plot the measurements.
 
+After collecting the measurements into a dataframe, we can write that
+to a .csv file that can be ported to R for statistical analysis and
+making figures, if that is your preferred method, but we also
+illustrate here how to make plots in python.
+   
 The corpus
 ----------
 
-The recordings are from the DIMEx100 corpus of Mexican Spanish (Pineda et al.,
-2004, 2010), which you can request from its authors.  Each speaker read a set
-of sentences, and each recording (``s00801.wav``: speaker ``s008``, sentence
-``01``) comes with a file of time-aligned phone labels (``s00801_phn.txt``) and
-one of word labels (``s00801_wrd.txt``).  The code below expects these files to
-be in a folder called ``dimex``.
+The recordings are from the DIMEx100 corpus of Mexican Spanish (Pineda
+et al., 2004, 2010), which you can request from its authors.  Each
+speaker read a set of sentences and the file names contain a speaker
+id and a sentence number (``s00801.wav``: speaker ``s008``, sentence
+``01``). Each recording is also paired with annotation files for
+phones (``s00801_phn.txt``) and words (``s00801_wrd.txt``). 
 
 The files for one recording, ``s00801``, are in the ``phonlab`` repository
 (in `phonlab/data/example_audio/dimex
@@ -51,8 +62,8 @@ conda or uv, see :doc:`/getting_started`).
 Reading the labels
 ------------------
 
-Many corpora do not use Praat TextGrids.  The DIMEx100 label files are plain
-text, with two lines of header and then the start time, end time and label of
+Many corpora do not use Praat TextGrids and for these we will need to work out how to read the annotation files.  The DIMEx100 annotation files are plain
+text, with two lines of header and then each subsequent line has the (1) start time, (2) end time and (3) label of
 each interval.  Times are in milliseconds.
 
 .. code-block:: none
@@ -70,13 +81,13 @@ with columns ``t1``, ``t2`` and one for the labels, with times in seconds.
 
 .. code-block:: python
 
-    def read_labels(path, tier):
+    def read_annotation(path, tier):
         df = pd.read_csv(path, sep=r'\s+', skiprows=2, names=['t1', 't2', tier])
         df[['t1', 't2']] /= 1000   # milliseconds to seconds
         return df
 
-    phone_df = read_labels(corpus / 's00801_phn.txt', 'phone')
-    word_df = read_labels(corpus / 's00801_wrd.txt', 'word')
+    phone_df = read_annotation(corpus / 's00801_phn.txt', 'phone')
+    word_df = read_annotation(corpus / 's00801_wrd.txt', 'word')
     print(phone_df.head(8))
 
 .. code-block:: text
@@ -193,9 +204,10 @@ apart, so we allow a little more than half of that.
     def measure_vowels(folder, name, ifc_speaker):
         x, fs = phon.loadsig(folder / f'{name}.wav', chansel=[0])
         formants_df = phon.IFC_formants(x, fs, speaker=ifc_speaker)
+        # at this point you could use formants_df.to_csv() to save the IFC results
 
-        phone_df = read_labels(folder / f'{name}_phn.txt', 'phone')
-        word_df = read_labels(folder / f'{name}_wrd.txt', 'word')
+        phone_df = read_annotation(folder / f'{name}_phn.txt', 'phone')
+        word_df = read_annotation(folder / f'{name}_wrd.txt', 'word')
         phone_df = phon.add_context(phone_df, 'phone', nprev=1, nnext=1)
         merged_df = phon.merge_tiers(phone_df, word_df, suffixes=['', '_word'])
 
@@ -257,13 +269,21 @@ it and ``merge()`` it with the list of files.
 Choosing the ``speaker`` setting
 ********************************
 
-:func:`phonlab.choose_speaker` picks the ``speaker`` setting for us, by
-estimating the length of the talker's vocal tract from a sample of speech.
-(``IFC_formants(speaker=-1)`` calls it on the audio that it is given.)  It aims
-for about 5 seconds of speech, and most of these recordings are shorter than
-that.  From ``s00801`` alone it would choose 0, but from each of the other four
-recordings by the same woman it chooses 1.  So we join each talker's recordings
-together, choose once, and use that setting for all of them.
+:func:`phonlab.choose_speaker` picks the ``speaker`` setting for us,
+by estimating the length of the talker's vocal tract from a sample of
+speech.  (``IFC_formants(speaker=-1)`` calls it on the audio that it
+is given.)  It aims for about 5 seconds of speech, and most of these
+recordings are shorter than that.  From ``s00801`` alone it would
+choose 0, but from each of the other four recordings by the same woman
+it chooses 1.  So we join each talker's recordings together, choose
+once with the function ``choose_speaker()``, and use that setting for
+all of the recordings from that talker.  Note that you don't have to
+concatenate every utterance produced by a talker in your corpus, just
+enough to get the 5 seconds of voiced speech that is needed.  Also
+note that the loop here assumes that all of the files that are being
+concatenated have the same sampling frequency ``fs`` which is a
+reasonable assumption but which if it is wrong could result in an
+error.
 
 .. code-block:: python
 
@@ -281,6 +301,9 @@ together, choose once, and use that setting for all of them.
     choices = pd.Series(ifc_speaker)
     print(choices.head())            # the first few speakers
     print(choices.value_counts())    # how many got each setting
+
+``choose_speaker()`` said to use speaker=0 for 58 of the talkers and
+speaker=1 for the other 42.
 
 .. code-block:: text
 
@@ -310,7 +333,7 @@ talker, and stack the results with ``pd.concat()``.  This takes a few minutes.
         results.append(df)
 
     data_df = pd.concat(results, ignore_index=True)
-    data_df.to_csv('dimex_vowels.csv', index=False)
+    data_df.to_csv('dimex_vowels.csv', index=False)  # save the table for the future
     print(len(data_df), 'vowels from', len(files_df), 'recordings')
 
 .. code-block:: text
@@ -386,13 +409,13 @@ speaker and vowel, and ask for any exceptions.
     F2 not highest for /i/: ['s041']
 
 Any speaker listed here deserves a closer look, at their labels and their
-formant tracks.
+formant tracks.  We may want to try a different 'speaker' parameter for these.
 
 Vocal tract length normalization
 --------------------------------
 
 Speakers with shorter vocal tracts have higher formant frequencies, for the
-same vowel.  :func:`phonlab.deltaF_norm` estimates a scale factor, ∆F, for
+same vowel.  :func:`phonlab.deltaF_norm` estimates a vocal tract length scale factor, ∆F, for
 each speaker from all of their vowels, and divides the formants by it
 (Johnson, 2020).
 
@@ -424,7 +447,7 @@ each speaker from all of their vowels, and divides the formants by it
 
 Now we can compare the vowel spaces before and after normalization.  Each
 contour outlines the densest part of a vowel category.  The axes are reversed
-so that the plot is arranged like a vowel chart, with high vowels at the top
+so that the plot is arranged like the conventional vowel space, with high vowels at the top
 and front vowels at the left.
 
 .. code-block:: python
@@ -446,8 +469,8 @@ and front vowels at the left.
 .. image:: ../images/vignettes/dimex_normalization.png
     :width: 100%
 
-Normalization removes differences between speakers that come from their size,
-so the categories overlap less.
+Normalization removes differences between speakers that come from their vocal tract length,
+and as a result the vowel categories overlap less.
 
 Stressed and unstressed vowels
 ------------------------------
@@ -463,13 +486,21 @@ stressed ones?
                     hue='phone', hue_order=VOWELS, common_norm=False,
                     levels=levels, legend=(stress == 'unstressed'), ax=ax)
         ax.set(title=stress.capitalize(), xlim=(2.6, 0.7), ylim=(0.85, 0.1))
+
+        # write each vowel's symbol at its median F1 and F2
+        medians = norm_df[norm_df.stress == stress].groupby('phone')[['F1/∆F', 'F2/∆F']].median()
+        for vowel, row in medians.iterrows():
+            ax.text(row['F2/∆F'], row['F1/∆F'], vowel, ha='center', va='center',
+                    fontsize=16, fontweight='bold')
     sns.move_legend(axes[1], 'upper left', bbox_to_anchor=(1, 1))
     fig.tight_layout()
 
 .. image:: ../images/vignettes/dimex_stress.png
     :width: 100%
 
-The plot is easier to judge with some numbers beside it.  This table has the
+The plot shows the median location of the vowels in the normalized
+vowel space and putting these numbers in a table helps us see the
+differences between stressed and unstressed vowels. This table has the
 median normalized formants and duration (in seconds) for each vowel.
 
 .. code-block:: python
@@ -511,8 +542,9 @@ Things to try
   you can look at the labels in Praat.
 - Track the formants with :func:`phonlab.LPC_formants` instead, and compare the
   results.
-- In a larger study, save the formant tracks for each file, so that you can
-  change the measurement points without tracking the formants again.
+- Save the formant tracks for each file, so that
+  you can change the measurement points or selectively recompute
+  formants without tracking the all of the formants again.
 
 References
 ----------
