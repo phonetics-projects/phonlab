@@ -286,7 +286,7 @@ reasonable assumption but which if it is wrong could result in an
 error.
 
 This loop reads every recording.  On a laptop with an Apple M1 Pro processor it
-takes about 80 seconds, which is longer than the measurement loop below.
+takes about 50 seconds, which is longer than the measurement loop below.
 
 .. code-block:: python
 

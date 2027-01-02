@@ -1,4 +1,5 @@
 import numpy as np
+from scipy.ndimage import maximum_filter1d
 
 SEARCH_FACTOR = 4    # look for speech in this many times the amount wanted, from the middle of the signal
 THRESHOLD = 0.9      # frames of speech are those where the `probv` of VAD() is above this
@@ -16,7 +17,8 @@ def speech_mask(vad, n, fs, threshold=THRESHOLD):
     sec = np.arange(n) / fs
     speech = np.interp(sec, vad.sec, (vad.probv > threshold).astype(float)) > 0.5
     pad = int(PAD * fs)
-    keep = np.convolve(speech, np.ones(2*pad + 1), 'same') > 0.5
+    # a sample is kept if there is speech within `pad` samples of it; this is much faster than np.convolve()
+    keep = maximum_filter1d(speech.view(np.uint8), 2*pad + 1, mode='constant').astype(bool)
     return speech, keep
 
 
