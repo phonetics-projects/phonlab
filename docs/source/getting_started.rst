@@ -108,4 +108,4 @@ How to Cite
 If you use this software in published research please cite it in a way that directs readers to the documentation.
 
 
-    Phonlab Development Team (2025). `Phonlab: A collection of python functions for doing Phonetics`.  https://phonlab.readthedocs.io/
+    Phonlab Development Team (2027). `Phonlab: A collection of python functions for doing Phonetics`.  Version 0.3.x. https://phonlab.readthedocs.io/
