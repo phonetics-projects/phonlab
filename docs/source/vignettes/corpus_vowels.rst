@@ -285,6 +285,9 @@ concatenated have the same sampling frequency ``fs`` which is a
 reasonable assumption but which if it is wrong could result in an
 error.
 
+This loop reads every recording.  On a laptop with an Apple M1 Pro processor it
+takes about 80 seconds, which is longer than the measurement loop below.
+
 .. code-block:: python
 
     ifc_speaker = {}
@@ -321,7 +324,8 @@ Measuring every file
 ********************
 
 Now we loop over the files, measure each one, add the information about the
-talker, and stack the results with ``pd.concat()``.  This takes a few minutes.
+talker, and stack the results with ``pd.concat()``.  For the 500 recordings in
+this corpus the loop takes about 40 seconds on the same laptop.
 
 .. code-block:: python
 
